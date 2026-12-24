@@ -628,9 +628,130 @@ function buildEclair(mat) {
   const H = m.extras.hair = bone(J.hd, [0, cy + 0.34, 0.05]); for (const [x, z, l] of [[0, 0.06, 0.4], [0.02, -0.12, 0.46], [0, -0.28, 0.36]]) spike(H, yel, [x, -z * z * 0.8, z], [0, 1, z < -0.2 ? -0.9 : -0.25], l, 0.12, 4);
   finalize(m.root, mat); return m;
 }
+// 10. CAPITAINE BOULET
+function buildPirate(mat) {
+  const m = makeRig({ leg: 0.66, foot: 0.09, torso: 0.66, sw: 0.36, sy: 0.52, hw: 0.17, arm: 0.72, c: 0.9 }), J = m.J, coat = '#c9352c', coat2 = '#8f1f22', gold = '#ffc93c', skin = '#f0b388', hair = '#2a1a22', wood = '#a8713f';
+  part(J.tor, lathe([[0, -0.1], [0.32, -0.08], [0.38, 0.12], [0.37, 0.34], [0.32, 0.52], [0.16, 0.64], [0, 0.67]]), coat); part(J.tor, sph(0.31, 16, 12), '#fff6e2', [0, 0.26, 0.12], [0, 0, 0], [0.78, 1.05, 0.95]);
+  for (const s of [1, -1]) { part(J.tor, box(0.13, 0.58, 0.07, 0.03), coat2, [s * 0.22, 0.28, 0.33], [-0.1, s * 0.4, s * 0.12]); for (let i = 0; i < 3; i++) part(J.tor, sph(0.032, 8, 6), gold, [s * 0.23, 0.12 + i * 0.16, 0.37 - i * 0.02]); }
+  part(J.tor, tor(0.345, 0.06), '#3a2228', [0, 0, 0], [Math.PI / 2, 0, 0]); part(J.tor, box(0.18, 0.15, 0.06, 0.03), gold, [0, 0, 0.39]); part(J.tor, box(0.1, 0.075, 0.07, 0.02), '#3a2228', [0, 0, 0.395]);
+  part(J.hips, lathe([[0.32, 0.05], [0.4, -0.14], [0.5, -0.38], [0.47, -0.4], [0.28, 0]]), coat); part(J.hips, tor(0.49, 0.028), gold, [0, -0.38, 0], [Math.PI / 2, 0, 0]);
+  for (const k of ['L', 'R']) {
+    const s = k === 'L' ? 1 : -1; limb(J['l' + k], 0.33, 0.15, 0.13, '#33506e');
+    if (k === 'L') { limb(J.kL, 0.33, 0.13, 0.12, '#3a2228'); part(J.kL, cyl(0.17, 0.13, 0.13), '#54323a', [0, -0.07, 0]); part(J.fL, box(0.2, 0.14, 0.36, 0.06), '#3a2228', [0, -0.02, 0.08]); part(J.fL, box(0.11, 0.09, 0.04, 0.02), gold, [0, 0.03, 0.26]); }
+    else { part(J.kR, sph(0.13, 12, 8), '#33506e'); part(J.kR, cyl(0.15, 0.1, 0.16), wood, [0, -0.08, 0]); part(J.kR, cyl(0.06, 0.05, 0.3, 8), wood, [0, -0.25, 0]); part(J.fR, cyl(0.055, 0.085, 0.13, 8), '#6b4023', [0, -0.03, 0]); }
+    part(J['a' + k], sph(0.18, 12, 9), coat, [s * 0.02, 0.01, 0]); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28; part(J['a' + k], cyl(0.022, 0.018, 0.12, 5), gold, [s * 0.04 + Math.cos(a) * 0.15, -0.06, Math.sin(a) * 0.15]); }
+    limb(J['a' + k], 0.36, 0.135, 0.12, coat); limb(J['e' + k], 0.3, 0.12, 0.11, coat); part(J['e' + k], cyl(0.13, 0.185, 0.17), coat2, [0, -0.2, 0]); part(J['e' + k], tor(0.165, 0.024), gold, [0, -0.13, 0], [Math.PI / 2, 0, 0]); part(J['h' + k], sph(0.125, 12, 9), skin, [0, -0.03, 0]);
+  }
+  const cy = 0.38; part(J.hd, cyl(0.12, 0.14, 0.2), skin); part(J.hd, sph(0.4, 22, 16), skin, [0, cy, 0], [0, 0, 0], [1.02, 1, 0.96]); part(J.hd, sph(0.115, 12, 9), '#e88a66', [0, cy - 0.05, 0.41], [0, 0, 0], [1.05, 0.95, 1]);
+  for (const s of [1, -1]) { part(J.hd, sph(0.1, 10, 8), skin, [s * 0.41, cy - 0.02, 0], [0, 0, 0], [0.5, 1.1, 0.8]); part(J.hd, cone(0.08, 0.34, 7), hair, [s * 0.19, cy - 0.15, 0.4], [0.1, s * -0.5, s * -1.25]); part(J.hd, sph(0.14, 10, 8), hair, [s * 0.33, cy - 0.16, 0.1], [0, 0, 0], [0.75, 1.5, 1]); }
+  part(J.hd, tor(0.07, 0.02, Math.PI * 2, 10), gold, [0.43, cy - 0.17, 0.02], [0, Math.PI / 2, 0]);
+  face(m, { cy, rx: 0.4, ry: 0.4, rz: 0.385, ex: 0.155, ey: 0.05, er: 0.09, my: -0.21, mw: 0.095, pr: 0.5, brow: hair, browT: 0.05, browA: 0.5, browY: 1.45, oneTooth: true, lip: '#b8604a' });
+  part(J.hd, sph(0.125, 12, 9), '#1c1418', [-0.15, cy + 0.05, 0.36], [0, -0.3, 0], [1, 1, 0.6]); part(J.hd, tor(0.4, 0.018, Math.PI * 2, 24), '#1c1418', [0, cy + 0.07, 0], [Math.PI / 2 - 0.12, 0.28, 0]);
+  let b = bone(J.hd, [0, cy - 0.3, 0.24]); part(b, sph(0.2, 12, 9), hair, [0, -0.06, 0.02], [0, 0, 0], [1.35, 0.9, 0.75]); dang(m, b, 0.05, 0.1);
+  for (const x of [-0.14, 0, 0.14]) { const t = bone(b, [x, -0.14, 0.03]); part(t, cyl(0.075, 0.03, 0.26, 8), hair, [0, -0.12, 0]); part(t, sph(0.045, 8, 6), gold, [0, -0.2, 0]); dang(m, t, 0.12, 0.35, x * 8); }
+  // tricorne
+  const H = bone(J.hd, [0, cy + 0.2, -0.02]); H.rotation.x = -0.14; part(H, lathe([[0, 0.36], [0.24, 0.33], [0.35, 0.16], [0.37, 0]], 20), '#2c1f33'); part(H, tor(0.375, 0.035), gold, [0, 0.04, 0], [Math.PI / 2, 0, 0]);
+  for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2 + Math.PI, x = Math.sin(a), z = Math.cos(a), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.32, a, 0, 'YXZ')); part(H, box(0.92, 0.3, 0.05, 0.02), '#2c1f33', [x * 0.4, 0.16, z * 0.4], q); part(H, box(0.94, 0.05, 0.07, 0.02), gold, [x * 0.355, 0.3, z * 0.355], q); }
+  part(H, sph(0.095, 10, 8), '#fff6e2', [0, 0.2, 0.47], [0, 0, 0], [1, 0.9, 0.5]); for (const s of [1, -1]) part(H, box(0.26, 0.04, 0.03, 0.01), '#fff6e2', [0, 0.17, 0.47], [0, 0, s * 0.55]);
+  const pl = bone(H, [0.3, 0.26, -0.1]); for (let i = 0; i < 4; i++) part(pl, sph(0.1 - i * 0.012, 8, 6), i % 2 ? '#ffffff' : '#ffd9d0', [0.06 + i * 0.07, 0.08 + i * 0.09, -i * 0.06], [0, 0, -0.7], [0.7, 1.4, 0.6]); dang(m, pl, 0.1, 0.3);
+  // sabre
+  J.wp.rotation.x = 2.2; part(J.wp, cyl(0.045, 0.045, 0.24, 8), '#54323a', [0, 0, 0]); part(J.wp, sph(0.06, 8, 6), gold, [0, -0.14, 0]); part(J.wp, tor(0.15, 0.03, Math.PI, 12), gold, [0, 0, 0.02], [0, Math.PI / 2, -Math.PI / 2]); part(J.wp, box(0.2, 0.05, 0.22, 0.02), gold, [0, 0.14, 0]);
+  for (let i = 0; i < 6; i++) part(J.wp, box(0.045, 0.24, 0.16 - i * 0.012, 0.02), i % 2 ? '#e4eef4' : '#f4fafd', [0, 0.27 + i * 0.19, -i * i * 0.013], [-i * 0.055, 0, 0]);
+  m.wpBase = 2.2; m.tip = [0, 1.3, -0.3]; finalize(m.root, mat); return m;
+}
+
+// 11. REQUIN MARTEAU
+function buildRequin(mat) {
+  const m = makeRig({ leg: 0.52, foot: 0.09, torso: 0.8, sw: 0.44, sy: 0.6, hw: 0.2, arm: 0.78, c: 0.82 }), J = m.J, skin = '#3f86c9', dark = '#2b5f9c', pale = '#eaf6ff', red = '#ff6a3e';
+  part(J.tor, lathe([[0, -0.14], [0.36, -0.08], [0.46, 0.16], [0.46, 0.42], [0.36, 0.68], [0.24, 0.84], [0, 0.9]]), skin); part(J.tor, sph(0.4, 18, 12), pale, [0, 0.28, 0.13], [0, 0, 0], [0.88, 1.12, 0.92]);
+  for (const s of [1, -1]) for (let i = 0; i < 3; i++) part(J.tor, box(0.02, 0.17, 0.05, 0.008), dark, [s * (0.39 - i * 0.02), 0.6, 0.12 - i * 0.09], [0, s * 0.9, s * 0.3]);
+  part(J.tor, cone(0.3, 0.72, 4), dark, [0, 0.62, -0.5], [-0.95, 0, 0], [0.3, 1, 1]); // aileron
+  part(J.hips, lathe([[0.37, 0.06], [0.42, -0.1], [0.36, -0.28], [0.2, -0.3], [0.2, 0]]), red); for (const [x, y] of [[0.2, -0.08], [-0.16, -0.14], [0.02, -0.2]]) part(J.hips, sph(0.06, 8, 6), '#ffe07a', [x, y, 0.37], [0, 0, 0], [1, 1, 0.4]); part(J.hips, tor(0.4, 0.035), '#fff6e2', [0, 0.02, 0], [Math.PI / 2, 0, 0]);
+  let t = bone(J.hips, [0, -0.02, -0.32]); t.rotation.x = 1.0; part(t, cyl(0.2, 0.1, 0.5, 10), skin, [0, -0.22, 0]); dang(m, t, 0.1, 0.35); t = bone(t, [0, -0.46, 0]); part(t, cone(0.2, 0.55, 4), dark, [0, -0.02, -0.2], [-1.0, 0, 0], [0.3, 1, 1]); part(t, cone(0.17, 0.42, 4), dark, [0, -0.06, 0.16], [1.3, 0, 0], [0.3, 1, 1]); dang(m, t, 0.22, 0.6);
+  for (const k of ['L', 'R']) {
+    const s = k === 'L' ? 1 : -1; limb(J['l' + k], 0.26, 0.18, 0.15, skin); limb(J['k' + k], 0.26, 0.15, 0.12, skin); part(J['f' + k], box(0.27, 0.12, 0.44, 0.055), dark, [0, -0.02, 0.1]); for (const x of [-0.09, 0, 0.09]) spike(J['f' + k], pale, [x, -0.05, 0.3], [0, -0.1, 1], 0.09, 0.032);
+    limb(J['a' + k], 0.39, 0.17, 0.14, skin); limb(J['e' + k], 0.36, 0.14, 0.13, skin); part(J['e' + k], cone(0.14, 0.4, 4), dark, [s * 0.13, -0.12, -0.04], [0, 0, s * -0.9], [1, 1, 0.3]); part(J['e' + k], cyl(0.155, 0.155, 0.09), red, [0, -0.29, 0]); part(J['h' + k], sph(0.16, 12, 9), skin, [0, -0.04, 0]);
+  }
+  // tête en marteau : une barre large, un œil vers chaque bout
+  const cy = 0.34; part(J.hd, cyl(0.24, 0.32, 0.3), skin, [0, 0, 0]); part(J.hd, sph(0.4, 20, 14), skin, [0, cy, 0], [0, 0, 0], [1.02, 0.92, 0.98]);
+  part(J.hd, box(1.42, 0.36, 0.42, 0.17), skin, [0, cy + 0.16, 0.05]); part(J.hd, box(1.2, 0.1, 0.36, 0.05), dark, [0, cy + 0.34, 0.03]); for (const s of [1, -1]) part(J.hd, sph(0.215, 14, 10), dark, [s * 0.66, cy + 0.16, 0.05], [0, 0, 0], [0.62, 1, 1.12]);
+  part(J.hd, sph(0.33, 18, 12), pale, [0, cy - 0.17, 0.13], [0, 0, 0], [1.08, 0.72, 0.95]); for (const s of [1, -1]) part(J.hd, sph(0.028, 8, 6), dark, [s * 0.08, cy + 0.04, 0.4]);
+  face(m, { cy, rx: 1.3, ry: 0.6, rz: 0.27, ex: 0.42, ey: 0.17, er: 0.125, my: -0.17, mw: 0.19, pr: 0.48, pupil: '#10243e', brow: '#1f4a7e', browT: 0.055, browA: 0.45, browY: 1.3, teeth: false, lip: dark }); m.F.mouth.position.z = 0.43;
+  for (let i = -3; i <= 3; i++) { spike(m.F.mouth, '#ffffff', [i * 0.05, 0.12 - Math.abs(i) * 0.012, 0.05], [0, -1, 0.1], 0.1, 0.03, 4); if (i % 2) spike(m.F.mouth, '#ffffff', [i * 0.045, -0.12, 0.05], [0, 1, 0.1], 0.07, 0.025, 4); }
+  // marteau géant
+  J.wp.rotation.x = 2.3; part(J.wp, cyl(0.055, 0.06, 1.35, 9), '#a8713f', [0, 0.42, 0]); for (const y of [-0.16, 0.05]) part(J.wp, cyl(0.07, 0.07, 0.07, 9), red, [0, y, 0]);
+  part(J.wp, cyl(0.24, 0.24, 0.66, 14), '#7d8796', [0, 1.14, 0], [Math.PI / 2, 0, 0]); for (const s of [1, -1]) { part(J.wp, cyl(0.29, 0.29, 0.15, 14), '#aab6c4', [0, 1.14, s * 0.33], [Math.PI / 2, 0, 0]); part(J.wp, tor(0.245, 0.025), '#ffc93c', [0, 1.14, s * 0.22]); } part(J.wp, cyl(0.1, 0.1, 0.5, 10), '#ffc93c', [0, 1.16, 0]);
+  m.wpBase = 2.3; m.tip = [0, 1.15, 0]; finalize(m.root, mat); return m;
+}
+
+// 12. COSMO NOVA
+function buildCosmo(mat) {
+  const m = makeRig({ leg: 0.66, foot: 0.1, torso: 0.62, sw: 0.32, sy: 0.47, hw: 0.16, arm: 0.68, c: 0.9 }), J = m.J, suit = '#f4f2f8', grey = '#b9b6cc', org = '#ff7a3e', navy = '#33307a', skin = '#c98a5e', cyan = '#6ff0ff';
+  part(J.tor, lathe([[0, -0.1], [0.26, -0.08], [0.31, 0.12], [0.35, 0.34], [0.3, 0.5], [0.18, 0.6], [0, 0.62]]), suit); part(J.tor, box(0.36, 0.25, 0.1, 0.05), navy, [0, 0.3, 0.31], [-0.05, 0, 0]); glow(J.tor, box(0.14, 0.09, 0.03, 0.015), cyan, [-0.07, 0.34, 0.365]); for (const [x, c] of [[0.05, '#ff5a6a'], [0.12, '#ffe23e']]) glow(J.tor, sph(0.026, 8, 6), c, [x, 0.34, 0.365]); part(J.tor, box(0.24, 0.035, 0.03, 0.01), org, [0, 0.245, 0.365]);
+  part(J.tor, tor(0.275, 0.05), org, [0, -0.03, 0], [Math.PI / 2, 0, 0]); part(J.hips, sph(0.27, 14, 10), suit, [0, -0.04, 0], [0, 0, 0], [1.05, 0.78, 0.95]); part(J.tor, tor(0.24, 0.07), grey, [0, 0.6, 0], [Math.PI / 2, 0, 0]);
+  part(J.tor, box(0.5, 0.58, 0.24, 0.09), grey, [0, 0.32, -0.36]); for (const s of [1, -1]) { part(J.tor, cyl(0.1, 0.1, 0.5, 10), org, [s * 0.17, 0.3, -0.5]); part(J.tor, cone(0.1, 0.14, 10), suit, [s * 0.17, 0.62, -0.5]); part(J.tor, cyl(0.06, 0.1, 0.1, 10), navy, [s * 0.17, 0.0, -0.5]); gspike(J.tor, cyan, [s * 0.17, -0.04, -0.5], [0, -1, 0], 0.2, 0.065); }
+  for (const k of ['L', 'R']) {
+    const s = k === 'L' ? 1 : -1; limb(J['l' + k], 0.33, 0.155, 0.135, suit); part(J['l' + k], tor(0.15, 0.03), org, [0, -0.2, 0], [Math.PI / 2, 0, 0]); limb(J['k' + k], 0.33, 0.135, 0.12, suit); part(J['k' + k], cyl(0.155, 0.165, 0.2), org, [0, -0.24, 0]); part(J['f' + k], box(0.23, 0.15, 0.38, 0.06), org, [0, -0.02, 0.08]); part(J['f' + k], box(0.24, 0.05, 0.39, 0.02), navy, [0, -0.08, 0.08]);
+    part(J['a' + k], sph(0.17, 12, 9), org, [s * 0.02, 0.01, 0]); limb(J['a' + k], 0.34, 0.13, 0.115, suit); part(J['a' + k], tor(0.125, 0.026), navy, [0, -0.2, 0], [Math.PI / 2, 0, 0]); limb(J['e' + k], 0.28, 0.115, 0.11, suit); part(J['e' + k], cyl(0.13, 0.145, 0.12), navy, [0, -0.2, 0]); part(J['h' + k], sph(0.15, 12, 9), org, [0, -0.03, 0]);
+  }
+  const cy = 0.4; part(J.hd, sph(0.36, 20, 14), skin, [0, cy, 0.06], [0, 0, 0], [1, 1, 0.94]); part(J.hd, sph(0.045, 8, 6), '#a86a42', [0, cy - 0.06, 0.41]);
+  part(J.hd, new THREE.SphereGeometry(0.53, 22, 14, 0, Math.PI * 2, 0, 1.72), suit, [0, cy, 0], [-Math.PI / 2, 0, 0]); part(J.hd, tor(0.525, 0.06, Math.PI * 2, 26), org, [0, cy, 0.09]); part(J.hd, sph(0.47, 18, 12), navy, [0, cy, -0.08], [0, 0, 0], [1, 1, 0.6]);
+  for (const s of [1, -1]) { part(J.hd, cyl(0.14, 0.14, 0.1, 14), navy, [s * 0.54, cy, -0.02], [0, 0, Math.PI / 2]); part(J.hd, cyl(0.02, 0.02, 0.36, 6), grey, [s * 0.57, cy + 0.27, -0.04], [0, 0, s * -0.16]); glow(J.hd, sph(0.06, 10, 8), s > 0 ? cyan : '#ff5cc8', [s * 0.6, cy + 0.47, -0.04]); }
+  for (const [x, y, r] of [[0, 0.3, 0.14], [0.16, 0.25, 0.13], [-0.16, 0.25, 0.13], [0.28, 0.12, 0.1], [-0.28, 0.12, 0.1]]) part(J.hd, sph(r, 10, 8), '#ff5cc8', [x, cy + y, 0.2], [0, 0, 0], [1.1, 0.85, 1]);
+  face(m, { cy, rx: 0.36, ry: 0.36, rz: 0.345, oz: 0.06, ex: 0.14, ey: 0.03, er: 0.092, my: -0.18, mw: 0.085, pr: 0.55, pupil: '#2a1a5e', brow: '#b82a8a', browT: 0.04, browA: 0.5, browY: 1.4, lip: '#8a4a34' });
+  finalize(m.root, mat); return m;
+}
+// 13. ALI : maillot de Paris, chaussettes et claquettes
+export function claquetteParts(b, k = 1, p = [0, 0, 0]) {
+  const at = (x, y, z) => [p[0] + x * k, p[1] + y * k, p[2] + z * k];
+  part(b, box(0.26 * k, 0.07 * k, 0.6 * k, 0.03 * k), '#12306e', at(0, 0, 0)); part(b, box(0.22 * k, 0.03 * k, 0.54 * k, 0.012 * k), '#3f6fd0', at(0, 0.04, 0));
+  for (const [z, w, c, r] of [[0.1, 0.2, '#e0243c', 0.135], [0.1, 0.06, '#ffffff', 0.145]]) part(b, new THREE.CylinderGeometry(r * k, r * k, w * k, 12, 1, false, Math.PI / 2, Math.PI), c, at(0, 0.03, z), [-Math.PI / 2, 0, 0]);
+}
+function buildAli(mat) {
+  const m = makeRig({ leg: 0.68, foot: 0.09, torso: 0.62, sw: 0.3, sy: 0.48, hw: 0.15, arm: 0.68, c: 0.92 }), J = m.J, navy = '#17357c', deep = '#0f2558', red = '#e0243c', white = '#ffffff', skin = '#d99a68', skin2 = '#b87848', hair = '#1c1418';
+  const P = [[0, -0.12], [0.27, -0.1], [0.28, 0.08], [0.33, 0.34], [0.29, 0.48], [0.13, 0.6], [0, 0.62]]; part(J.tor, lathe(P), navy);
+  // bande rouge bordée de blanc
+  for (const s of [1]) for (const [w, c, o] of [[0.25, white, 0.004], [0.17, red, 0.012]]) for (const [y, h, z, r] of [[0, 0.24, 0.272, 0.02], [0.2, 0.26, 0.3, 0.17], [0.4, 0.2, 0.312, -0.16]]) part(J.tor, box(w, h, 0.05, 0.012), c, [0, y, s * (z - 0.018 + o)], [s * r, 0, 0]);
+  part(J.tor, cyl(0.05, 0.05, 0.03, 14), white, [0.19, 0.38, 0.265], [Math.PI / 2, 0, 0.0]); part(J.tor, cyl(0.036, 0.036, 0.034, 12), red, [0.19, 0.38, 0.268], [Math.PI / 2, 0, 0]);
+  part(J.tor, tor(0.135, 0.035), red, [0, 0.585, 0], [Math.PI / 2, 0, 0]);
+  // ALI et le numéro 10 dans le dos
+  const L = (x, y, w, h, r = 0) => glow(J.tor, box(w, h, 0.03, 0.006), white, [-x, y, -0.312], [y > 0.35 ? 0.1 : -0.12, 0, r]); L(-0.125, 0.43, 0.022, 0.1, 0.32); L(-0.08, 0.43, 0.022, 0.1, -0.32); L(-0.102, 0.415, 0.045, 0.018); L(-0.02, 0.43, 0.022, 0.1); L(0.012, 0.39, 0.06, 0.022); L(0.085, 0.43, 0.022, 0.1);
+  L(-0.09, 0.22, 0.045, 0.22); L(0.02, 0.22, 0.04, 0.22); L(0.11, 0.22, 0.04, 0.22); L(0.065, 0.31, 0.11, 0.04); L(0.065, 0.13, 0.11, 0.04);
+  part(J.hips, lathe([[0.26, 0.06], [0.29, -0.08], [0.27, -0.14], [0, -0.16]]), deep);
+  for (const k of ['L', 'R']) {
+    const s = k === 'L' ? 1 : -1; limb(J['l' + k], 0.34, 0.13, 0.11, skin); part(J['l' + k], cyl(0.16, 0.2, 0.3), deep, [0, -0.13, 0]); part(J['l' + k], box(0.03, 0.28, 0.09, 0.01), red, [s * 0.175, -0.13, 0], [0, 0, s * 0.13]); limb(J['k' + k], 0.34, 0.11, 0.085, skin); part(J['k' + k], cyl(0.118, 0.1, 0.26), white, [0, -0.2, 0]); part(J['k' + k], tor(0.116, 0.018), red, [0, -0.1, 0], [Math.PI / 2, 0, 0]);
+    part(J['f' + k], box(0.18, 0.13, 0.32, 0.06), white, [0, 0, 0.07]); claquetteParts(J['f' + k], 0.82, [0, -0.07, 0.09]);
+    part(J['a' + k], sph(0.145, 12, 9), navy, [s * 0.01, 0, 0]); part(J['a' + k], cyl(0.145, 0.165, 0.2), navy, [0, -0.1, 0]); part(J['a' + k], tor(0.158, 0.02), red, [0, -0.19, 0], [Math.PI / 2, 0, 0]); limb(J['a' + k], 0.34, 0.1, 0.09, skin); limb(J['e' + k], 0.28, 0.09, 0.08, skin); part(J['e' + k], cyl(0.095, 0.095, 0.07), white, [0, -0.2, 0]); part(J['h' + k], sph(0.115, 12, 9), skin, [0, -0.02, 0]);
+  }
+  const cy = 0.37; part(J.hd, cyl(0.1, 0.12, 0.2), skin2); part(J.hd, sph(0.39, 22, 16), skin, [0, cy, 0], [0, 0, 0], [1, 1.02, 0.96]); part(J.hd, sph(0.055, 10, 8), skin2, [0, cy - 0.05, 0.385]);
+  for (const s of [1, -1]) part(J.hd, sph(0.095, 10, 8), skin, [s * 0.39, cy - 0.02, 0], [0, 0, 0], [0.5, 1.15, 0.8]);
+  part(J.hd, new THREE.SphereGeometry(0.405, 22, 12, 0, Math.PI * 2, 0, 1.45), '#3a2a28', [0, cy + 0.01, -0.02], [-0.42, 0, 0], [1, 1, 0.97]); // dégradé court, boucles dessus
+  for (let i = 0; i < 15; i++) { const a = i * 2.4, r = Math.sqrt(i / 15) * 0.27; part(J.hd, sph(0.105, 8, 6), hair, [Math.cos(a) * r, cy + 0.41 - r * r * 1.5, Math.sin(a) * r * 0.95 + 0.02]); }
+  part(J.hd, tor(0.4, 0.035, Math.PI * 2, 24), red, [0, cy + 0.19, 0.01], [Math.PI / 2 - 0.2, 0, 0], [0.93, 0.93, 1]);
+  face(m, { cy, rx: 0.39, ry: 0.4, rz: 0.375, ex: 0.145, ey: 0.03, er: 0.092, my: -0.2, mw: 0.105, pr: 0.54, pupil: '#3a1c0c', brow: hair, browT: 0.05, browA: 0.45, browY: 1.45, lip: '#a85a48' });
+  J.wp.rotation.x = 2.4; claquetteParts(J.wp, 1.15, [0, 0, 0]); J.wp.userData.parts.splice(0).forEach(g => { g.rotateX(-Math.PI / 2); g.translate(0, 0.3, 0); J.wp.userData.parts.push(g); });
+  m.wpBase = 2.4; m.tip = [0, 0.6, 0]; finalize(m.root, mat); return m;
+}
+export function propClaquette(mat, k = 1.4) { const r = new THREE.Group(), b = bone(r); claquetteParts(b, k); finalize(r, mat, true, false); return r; }
+// navire de l'abordage, avant vers +Z
+export function propShip(mat) {
+  const r = new THREE.Group(), b = bone(r), w = '#8a5230', gold = '#ffc93c';
+  part(b, lathe([[0, 0], [0.75, 0.15], [1.15, 0.8], [1.3, 1.7], [1.2, 1.72], [0, 1.4]], 18), w, [0, 0, 0], [0, 0, 0], [1, 1, 2.5]); part(b, tor(1.27, 0.09, Math.PI * 2, 24), gold, [0, 1.68, 0], [Math.PI / 2, 0, 0], [1, 2.5, 1]); part(b, tor(1.12, 0.07, Math.PI * 2, 24), '#c9352c', [0, 1.0, 0], [Math.PI / 2, 0, 0], [1, 2.5, 1]);
+  part(b, box(2, 1, 1.3, 0.1), w, [0, 2, -2.3]); part(b, box(2.15, 0.12, 1.45, 0.04), gold, [0, 2.5, -2.3]); part(b, cyl(0.07, 0.1, 2, 7), w, [0, 2.2, 3.7], [1.2, 0, 0]); part(b, sph(0.26, 10, 8), gold, [0, 1.8, 3.05]);
+  for (const [z, h] of [[0.9, 4.6], [-1.1, 4]]) { part(b, cyl(0.09, 0.12, h, 8), '#6b4023', [0, 1.4 + h / 2, z]); for (const [y, k] of [[2.9, 1.5], [4.5, 1.1]]) { part(b, cyl(0.05, 0.05, k * 2.1, 6), '#6b4023', [0, y + 0.7, z], [0, 0, Math.PI / 2]); part(b, sph(1, 12, 8), y > 4 ? '#c9352c' : '#fff6e2', [0, y, z + 0.1], [0, 0, 0], [k, 0.68, 0.3]); } }
+  part(b, sph(0.36, 10, 8), '#2c1f33', [0, 3.0, 1.32], [0, 0, 0], [1, 0.9, 0.3]); for (const s of [1, -1]) { part(b, sph(0.09, 8, 6), '#fff6e2', [s * 0.13, 3.05, 1.42]); for (const z of [-1.4, -0.3, 0.8, 1.8]) part(b, cyl(0.13, 0.13, 0.5, 9), '#2c1f33', [s * 1.25, 1.25, z], [0, 0, Math.PI / 2]); }
+  finalize(r, mat, true, false); return r;
+}
+// déferlante, avance vers +Z
+export function propWave(mat, W = 13) {
+  const r = new THREE.Group(), b = bone(r), P = [[-3.2, 0], [-1.9, 0.75], [-0.9, 1.9], [0.1, 2.75], [1.1, 2.7], [1.5, 2.1], [0.9, 2.2], [0.35, 1.7], [0.3, 0.9], [0.9, 0]], strip = (Q, c, x, w) => { const s = new THREE.Shape(); Q.forEach(([z, y], i) => i ? s.lineTo(z, y) : s.moveTo(z, y)); const g = new THREE.ExtrudeGeometry(s, { depth: w, bevelEnabled: false }); g.clearGroups(); g.rotateY(-Math.PI / 2); part(b, g, c, [x + w, 0, 0]); };
+  for (let i = 0; i < 9; i++) { const x = -W + i * W * 2 / 9, k = 0.82 + 0.18 * Math.cos((i - 4) * 0.55); strip(P.map(([z, y]) => [z - Math.abs(i - 4) * 0.22, y * k]), i % 2 ? '#2f9fe0' : '#3fb2ec', x, W * 2 / 9); }
+  for (let i = 0; i < 26; i++) { const x = -W + (i + 0.5) * W / 13, q = Math.abs(x / W * 4), k = 0.82 + 0.18 * Math.cos(q * 0.55); part(b, sph(0.36 + (i % 3) * 0.09, 8, 6), '#f2fcff', [x, 2.55 * k, 1.2 - q * 0.22]); if (i % 2) part(b, sph(0.42, 8, 6), '#d8f5ff', [x, 0.18, 1.0 - q * 0.22], [0, 0, 0], [1.3, 0.6, 1]); }
+  finalize(r, mat, false, false); return r;
+}
 export const crystalGeo = () => new THREE.OctahedronGeometry(1, 0);
 
-export const BUILD = { maitre: buildMaitre, bebe: buildBebe, mamie: buildMamie, ogre: buildOgre, poulpe: buildOcto, toaster: buildToaster, feu: buildFeu, glace: buildGlace, eclair: buildEclair };
+export const BUILD = { maitre: buildMaitre, bebe: buildBebe, mamie: buildMamie, ogre: buildOgre, poulpe: buildOcto, toaster: buildToaster, feu: buildFeu, glace: buildGlace, eclair: buildEclair, pirate: buildPirate, requin: buildRequin, cosmo: buildCosmo, ali: buildAli };
 
 // skin or : remplace les couleurs du corps par un dégradé doré (yeux, sourcils et bouche gardent les leurs)
 const GOLD = ['#6e3300', '#c9780a', '#ffc22e', '#fff0a0'].map(c => new THREE.Color(c));

@@ -1,6 +1,6 @@
 // Projectiles et super attaques.
 import * as THREE from 'three';
-import { propSlipper, propToast, buildDragon, toon, crystalGeo } from './models.js';
+import { propSlipper, propToast, buildDragon, toon, crystalGeo, propShip, propWave, propClaquette } from './models.js';
 import { rand, clamp, angDiff, dist2, pick, lerp } from './util.js';
 import { ARENA_R } from './arena.js';
 import { sfx } from './audio.js';
@@ -40,6 +40,21 @@ export function launch(G, f, kind) {
   } else if (kind === 'zap') {
     const q = foe?.alive ? foe.pos.clone().addScaledVector(foe.vel, 0.12) : f.pos.clone().addScaledVector(dir, 4); q.y = 0.1; let t = 0; G.fx.ring(q, '#ffe23e', 1.3, 0.34, { r0: 1.25 });
     G.effects.push({ owner: f, update(dt) { t += dt; if (t < 0.3) return false; bolt(G, q); area(G, f, q, 1.15, { dmg: 40, kb: 2, up: 0, stun: 0.95, superHit: false }); return true; }, dispose() {} });
+  } else if (kind === 'claquette') { // trois claquettes en éventail, elles tournent et suivent la cible
+    p.claq ||= propClaquette(toon(), 1.45); sfx('swing');
+    for (const s of [0, -1, 1]) { const m = p.claq.clone(), a = f.yaw + s * 0.22; m.position.copy(at); m.rotation.z = 0.35;
+      mk({ v: new THREE.Vector3(Math.sin(a) * 14, 0, Math.cos(a) * 14), r: 0.5, life: 1.3, step(o, dt) { steer(o, 1.7, dt); m.rotation.y += dt * 24; G.fx.spark(o.p, ['#4a8dff', '#ff5a6a', '#ffffff'], 1, { v: 0.6, life: 0.3, s: 0.34 }); }, hit: { dmg: 17, kb: s ? 4 : 7, up: s ? 0 : 3.5, stun: 0.45, slap: true, heavy: true }, end: o => { G.fx.spark(o.p, ['#ffffff', '#ff5a6a', '#4a8dff'], 8, { v: 5, life: 0.35, s: 0.3 }); } }, m); }
+  } else if (kind === 'cannon') {
+    p.iron ||= new THREE.MeshBasicMaterial({ color: '#2a2634' }); p.shine ||= new THREE.MeshBasicMaterial({ color: '#8f8aa6' }); const m = new THREE.Group(), a = new THREE.Mesh(p.orb, p.iron), b = new THREE.Mesh(p.orb, p.shine); a.scale.setScalar(0.4); b.scale.setScalar(0.12); b.position.set(-0.14, 0.2, 0.22); m.add(a, b); m.position.copy(at); sfx('boom'); G.fx.explosion(at, '#ffb52e', 0.9);
+    mk({ v: dir.multiplyScalar(12.5), vy: 3.2, r: 0.55, life: 1.7, step(o, dt) { o.vy -= 12 * dt; o.p.y += o.vy * dt; if (o.p.y < 0.5) { o.p.y = 0.5; o.vy = 3; G.fx.dust(o.p, 4, 2.5); } steer(o, 1.5, dt); G.fx.spark(o.p, '#5a5264', 1, { v: 0.5, life: 0.5, s: 0.35, solid: true, grow: 1, a: 0.5 }); G.fx.spark(o.p, ['#ffb52e', '#ff7a1e'], 1, { v: 1, life: 0.3, s: 0.35 }); }, hit: { dmg: 34, kb: 8, up: 5, heavy: true }, end: o => { G.fx.explosion(o.p, '#ff9a2e', 1.8, true); G.fx.debris(o.p, 6, '#3a3444', 7); sfx('boom'); area(G, f, o.p, 1.6, { dmg: 16, kb: 6, up: 5, superHit: false }); } }, m);
+  } else if (kind === 'water' || kind === 'laser') { // rafales : plusieurs tirs à la suite
+    const W = kind === 'water', N = W ? 6 : 4, gap = W ? 0.06 : 0.09; p.drop ||= new THREE.MeshBasicMaterial({ color: '#5fd0ff' }); p.beam ||= new THREE.MeshBasicMaterial({ color: '#ff6ad8' }); p.core ||= new THREE.MeshBasicMaterial({ color: '#ffffff' }); let n = 0, t = 0; sfx('charge');
+    const shot = last => {
+      const a = f.yaw + (W ? rand(-0.05, 0.05) : 0), m = new THREE.Group(), x = new THREE.Mesh(p.orb, W ? p.drop : p.beam), y = new THREE.Mesh(p.orb, p.core); if (W) { x.scale.set(0.3, 0.3, 0.42); y.scale.set(0.15, 0.15, 0.24); y.position.y = 0.17; } else { x.scale.set(0.13, 0.13, 0.62); y.scale.set(0.07, 0.07, 0.66); } m.add(x, y);
+      m.position.set(f.pos.x + Math.sin(a) * 0.9, f.pos.y + f.def.h * 0.5, f.pos.z + Math.cos(a) * 0.9); m.rotation.y = a; sfx(W ? 'ink' : 'shoot'); const s = W ? 14 : 19;
+      mk({ v: new THREE.Vector3(Math.sin(a) * s, 0, Math.cos(a) * s), r: W ? 0.48 : 0.42, life: W ? 0.95 : 0.8, step(o, dt) { steer(o, W ? 1.3 : 1.6, dt); m.rotation.y = Math.atan2(o.v.x, o.v.z); if (W) G.fx.spark(o.p, ['#a8ecff', '#5fd0ff'], 1, { v: 1.2, g: 9, life: 0.45, s: 0.26, solid: true }); else G.fx.spark(o.p, ['#ff8ae0', '#b58aff'], 1, { v: 0.4, life: 0.25, s: 0.34 }); }, hit: { dmg: last ? 16 : W ? 7 : 11, kb: last ? 8 : 2, up: last ? 4 : 0, stun: 0.42, heavy: last, quiet: !last }, end: o => { G.fx.spark(o.p, W ? ['#dff7ff', '#5fd0ff'] : ['#ffffff', '#ff6ad8'], 9, { v: 5, life: 0.4, s: 0.28, g: W ? 11 : 0 }); } }, m);
+    };
+    G.effects.push({ owner: f, update(dt) { if (!f.alive || ['hit', 'fly', 'down'].includes(f.state)) return true; t -= dt; if (t <= 0) { t = gap; shot(++n === N); } return n >= N; }, dispose() {} });
   } else if (kind === 'slipper') {
     const m = p.slipper.clone(); m.position.copy(at); sfx('swing');
     mk({ v: dir.multiplyScalar(13.5), r: 0.5, life: 2.2, pierce: true, step(o, dt) { m.rotation.y += dt * 22; m.rotation.z = 0.4; if (o.t < 0.62) steer(o, 1.6, dt); else { if (!o.back) { o.back = true; o.hits.clear(); sfx('swing'); } const a = Math.atan2(f.pos.x - o.p.x, f.pos.z - o.p.z), s = 15; o.v.x += (Math.sin(a) * s - o.v.x) * Math.min(1, dt * 6); o.v.z += (Math.cos(a) * s - o.v.z) * Math.min(1, dt * 6); if (o.t > 0.9 && dist2(o.p, f.pos) < 0.9) o.dead = true; } G.fx.spark(o.p, '#ff8fc0', 1, { v: 0.6, life: 0.3, s: 0.35 }); }, hit: { dmg: 27, kb: 5, up: 0, stun: 0.5, slap: true, heavy: true } }, m);
@@ -204,6 +219,65 @@ export const SUPERS = {
         if (n === 11 && t > next + 0.25) { n++; for (const e of G.foes(f)) { bolt(G, e.pos, 2); G.fx.explosion(e.center(), '#ffe23e', 2, true); if (e.hurt(f, { dmg: 46, kb: 8, up: 8, superHit: true }, f.pos.x, f.pos.z) === 'hit') G.impact(f, e, { heavy: true }, e.center()); } sfx('boom'); G.fx.shake = 0.7; return true; }
         return t > 5;
       }, dispose() {},
+    };
+  },
+  // Tempête de claquettes : elles tournent autour d'Ali, puis partent une à une, et la géante conclut
+  ali(G, f) {
+    const p = props(); p.claq ||= propClaquette(toon(), 1.45); const N = 18, L = []; let t = 0, next = 0.7, n = 0, big = null; sfx('charge');
+    for (let i = 0; i < N; i++) { const m = p.claq.clone(); G.scene.add(m); L.push({ m, a: i / N * 6.283, s: 0 }); }
+    return {
+      update(dt) {
+        t += dt;
+        L.forEach((o, i) => {
+          if (o.s === 2) return; const q = o.m.position; o.m.rotation.y += 18 * dt;
+          if (!o.s) { const a = o.a + t * 7, r = Math.min(1, t * 3) * (1.7 + (i % 3) * 0.35); q.set(f.pos.x + Math.cos(a) * r, 0.7 + (i % 3) * 0.6, f.pos.z + Math.sin(a) * r); return; }
+          if (!o.e.alive) o.e = G.foes(f)[0] || o.e; const c = o.e.center(), dx = c.x - q.x, dy = c.y - q.y, dz = c.z - q.z, l = Math.hypot(dx, dy, dz) || 1, k = Math.min(l, 21 * dt) / l; q.x += dx * k; q.y += dy * k; q.z += dz * k; o.l += dt; G.fx.spark(q, ['#4a8dff', '#ff5a6a', '#ffffff'], 1, { v: 0.5, life: 0.3, s: 0.36 });
+          if (l < 0.75 || o.l > 1.2) { o.s = 2; G.scene.remove(o.m); G.fx.burst(q.clone(), 1.4); sfx('slap'); area(G, f, q, 0.8, { dmg: 13, kb: 1.2, up: 0, stun: 0.42, quiet: true, slap: true }, Math.max(0.6, q.y)); }
+        });
+        if (n < N && t > next) { next = t + 0.085; const T = G.foes(f); if (T.length) { const o = L[n]; o.s = 1; o.l = 0; o.e = T[n % T.length]; sfx('swing'); } n++; }
+        if (n === N && !big && t > next + 0.2) { const T = G.foes(f); if (!T.length) return true; const e = pick(T); big = p.claq.clone(); big.scale.setScalar(5); big.position.set(e.pos.x, 16, e.pos.z); G.scene.add(big); G.fx.ring({ x: e.pos.x, y: 0, z: e.pos.z }, '#ff5a6a', 3.4, 0.75, { r0: 3.3 }); }
+        if (big) { big.position.y -= 21 * dt; if (big.position.y < 0.3) { const c = big.position.clone().setY(0.4); G.fx.explosion(c, '#4a8dff', 3, true); G.fx.ring(c, '#ff5a6a', 6, 0.6); G.fx.debris(c, 20, '#c9d8ff', 10); G.fx.shake = 0.8; sfx('boom'); sfx('slap'); area(G, f, c, 3.4, { dmg: 58, kb: 9, up: 8 }); return true; } }
+        return t > 6;
+      }, dispose() { L.forEach(o => G.scene.remove(o.m)); if (big) G.scene.remove(big); },
+    };
+  },
+  // À l'abordage : le navire traverse l'arène deux fois
+  pirate(G, f) {
+    const p = props(), S = p.ship ||= propShip(toon()), c = new THREE.Vector3(), d = new THREE.Vector3(); let t = 0, n = 0, x = 0; const hit = new Set(); G.scene.add(S);
+    const go = () => { const L = G.foes(f); c.set(0, 0, 0); if (!L.length) return; const e = n ? pick(L) : L.reduce((a, b) => dist2(a.pos, f.pos) < dist2(b.pos, f.pos) ? a : b); c.copy(e.pos).setY(0); const o = L.find(q => q !== e); if (o) d.set(o.pos.x - c.x, 0, o.pos.z - c.z); else d.set(c.x - f.pos.x, 0, c.z - f.pos.z); if (d.lengthSq() < 0.1) d.set(1, 0, 0); d.normalize(); if (n) d.negate(); x = -21; hit.clear(); sfx('dragon'); };
+    go();
+    return {
+      update(dt) {
+        t += dt; x += 23 * dt; S.position.set(c.x + d.x * x, Math.sin(t * 7) * 0.12 - 0.35 - Math.max(0, Math.abs(x) - 15) * 0.7, c.z + d.z * x); S.rotation.set(Math.sin(t * 7) * 0.05, Math.atan2(d.x, d.z), Math.sin(t * 5) * 0.05);
+        const nose = { x: S.position.x + d.x * 2.6, y: 0.3, z: S.position.z + d.z * 2.6 }; for (const s of [1, -1]) G.fx.spark({ x: nose.x + d.z * s, y: 0.3, z: nose.z - d.x * s }, ['#dff7ff', '#7fd8ff', '#ffffff'], 2, { v: 4, up: 1.3, g: 9, life: 0.6, s: 0.42, solid: true }); if (Math.abs(x) < 13) G.fx.shake = Math.max(G.fx.shake, 0.18);
+        for (const e of G.foes(f)) { if (hit.has(e)) continue; const a = e.pos.x - S.position.x, b = e.pos.z - S.position.z, al = a * d.x + b * d.z, off = Math.abs(a * d.z - b * d.x); if (al > -3 && al < 4 && off < 1.7 + e.r && e.hurt(f, { dmg: 60, kb: 9, up: 9, superHit: true }, S.position.x, S.position.z) === 'hit') { hit.add(e); G.impact(f, e, { heavy: true }, e.center()); G.fx.explosion(e.center(), '#ffb52e', 1.8); sfx('boom'); } }
+        if (x > 21) { if (++n < 2 && G.foes(f).length) go(); else return true; } return t > 6;
+      }, dispose() { G.scene.remove(S); },
+    };
+  },
+  // Raz-de-marée : une vague balaie toute l'arène
+  requin(G, f) {
+    const p = props(), W = p.wave ||= propWave(toon()), L = G.foes(f), c = new THREE.Vector3(); L.forEach(e => c.add(e.pos)); c.divideScalar(L.length || 1); const d = new THREE.Vector3(c.x - f.pos.x, 0, c.z - f.pos.z); if (d.lengthSq() < 0.1) d.set(Math.sin(f.yaw), 0, Math.cos(f.yaw)); d.normalize(); let x = -17, t = 0; const hit = new Set(); G.scene.add(W); sfx('dragon'); sfx('boom');
+    return {
+      update(dt) {
+        t += dt; x += 14.5 * dt; const k = clamp((x + 17) / 4, 0.02, 1) * clamp((17 - x) / 4, 0.02, 1); W.scale.set(1, k, 1); W.position.set(d.x * x, Math.sin(t * 9) * 0.05, d.z * x); W.rotation.y = Math.atan2(d.x, d.z); G.fx.shake = Math.max(G.fx.shake, 0.2);
+        for (let i = 0; i < 5; i++) { const s = rand(-11, 11); G.fx.spark({ x: W.position.x + d.x * 1.3 + d.z * s, y: rand(0.3, 2.6) * k, z: W.position.z + d.z * 1.3 - d.x * s }, ['#ffffff', '#a8ecff', '#5fd0ff'], 1, { v: 3.5, up: 1, g: 9, life: 0.6, s: 0.4, solid: true }); }
+        for (const e of G.foes(f)) { const al = e.pos.x * d.x + e.pos.z * d.z - x; if (hit.has(e)) { if (al < 2 && al > -1.5 && e.inv <= 0) { e.pos.x += d.x * 6 * dt; e.pos.z += d.z * 6 * dt; } continue; } if (al < 1.6 && al > -2 && e.pos.y < 3 && e.hurt(f, { dmg: 88, kb: 11, up: 9, superHit: true }, e.pos.x - d.x, e.pos.z - d.z) === 'hit') { hit.add(e); G.impact(f, e, { heavy: true }, e.center()); G.fx.explosion(e.center(), '#5fd8ff', 1.9); sfx('ink'); } }
+        return x > 17;
+      }, dispose() { G.scene.remove(W); W.scale.set(1, 1, 1); },
+    };
+  },
+  // Pluie de météores, le dernier est énorme
+  cosmo(G, f) {
+    const p = props(); p.rock ||= new THREE.IcosahedronGeometry(1, 0); p.rockM ||= [new THREE.MeshBasicMaterial({ color: '#5a3f5c' }), new THREE.MeshBasicMaterial({ color: '#ff8a2e' })]; let t = 0, n = 0, next = 0.1; const L = [], N = 13; sfx('charge');
+    const drop = big => { const T = G.foes(f); if (!T.length) return; const e = pick(T), a = big ? 0 : rand(0, 1), th = rand(0, 6.3), x = e.pos.x + e.vel.x * 0.25 + Math.cos(th) * a, z = e.pos.z + e.vel.z * 0.25 + Math.sin(th) * a, r = big ? 1.7 : rand(0.42, 0.62), m = new THREE.Group(), k = new THREE.Mesh(p.rock, p.rockM[0]), h = new THREE.Mesh(p.rock, p.rockM[1]); k.scale.setScalar(r); h.scale.setScalar(r * 0.8); h.position.set(0.1 * r, -0.36 * r, 0.1 * r); m.add(k, h); const H = big ? 17 : 13; m.position.set(x - H * 0.35, H, z - H * 0.12); G.scene.add(m); L.push({ m, k, big, r, x, z, v: big ? 20 : 22 }); G.fx.ring({ x, y: 0, z }, '#b58aff', big ? 3.4 : 1.3, big ? 0.8 : 0.55, { r0: big ? 3.3 : 1.2 }); };
+    return {
+      update(dt) {
+        t += dt; if (n < N && t > next) { next = t + 0.13; n++; drop(false); } if (n === N && t > 2.1) { n++; drop(true); sfx('dragon'); }
+        for (const o of L) { if (o.done) continue; const q = o.m.position; q.y -= o.v * dt; q.x += o.v * 0.35 * dt; q.z += o.v * 0.12 * dt; o.k.rotation.x += 7 * dt; o.k.rotation.y += 5 * dt; G.fx.spark(q, ['#ff8a2e', '#ffd23e', '#b58aff'], o.big ? 4 : 2, { v: 1, up: 0.6, life: 0.45, s: o.big ? 1.1 : 0.55, r: o.r * 0.6 });
+          if (q.y < 0.3) { o.done = true; G.scene.remove(o.m); const c = new THREE.Vector3(o.x, 0.4, o.z); G.fx.debris(c, o.big ? 24 : 4, '#6a4a6c', o.big ? 11 : 6); sfx('boom'); if (o.big) { G.fx.explosion(c, '#ff8a2e', 3.2, true); G.fx.ring(c, '#b58aff', 7, 0.6); G.fx.shake = 0.8; area(G, f, c, 3.5, { dmg: 62, kb: 9, up: 8 }); } else { G.fx.explosion(c, '#ff8a2e', 1.2); G.fx.shake = Math.max(G.fx.shake, 0.18); area(G, f, c, 1.3, { dmg: 23, kb: 2, up: 0, stun: 0.45, quiet: true }); } } }
+        return n > N && L.every(o => o.done) || t > 5;
+      }, dispose() { L.forEach(o => G.scene.remove(o.m)); },
     };
   },
   // Rayon surchauffe : laser qui suit sa cible

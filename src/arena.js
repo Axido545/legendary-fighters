@@ -125,13 +125,12 @@ function lanternMesh(b, gl, x, y, z, s, glows) {
 }
 
 export function buildArena(scene) {
-  scene.fog = new THREE.Fog(FOG, 45, 200);
-  const A = { t: 0 }, mat = toon();
-  A.sky = sky(); scene.add(A.sky);
+  const root = new THREE.Group(), A = { t: 0, root, fog: new THREE.Fog(FOG, 45, 200) }, mat = toon(); scene.add(root);
+  A.sky = sky(); root.add(A.sky);
 
   // ---- plateau
   const top = new THREE.Mesh(new THREE.CircleGeometry(ARENA_R + 1.2, 64), gfx.light ? cheapToon({ map: floorTexture(), color: '#e9dcd6' }) : new THREE.MeshToonMaterial({ map: floorTexture(), color: '#dccac4' }));
-  top.rotation.x = -Math.PI / 2; top.receiveShadow = true; scene.add(top);
+  top.rotation.x = -Math.PI / 2; top.receiveShadow = true; root.add(top);
   const st = new THREE.Group(), b = bone(st), R = ARENA_R + 1.2, glows = [];
   const lampMat = new THREE.MeshBasicMaterial({ vertexColors: true });
   const lampG = new THREE.Group(), lb = bone(lampG); const gl = (...a) => part(lb, ...a);
@@ -193,8 +192,8 @@ export function buildArena(scene) {
   for (const [x, y, z, s, l] of [[-34, -2, -34, 1.7, 4], [36, 1, -40, 1.8, 5], [-52, 8, -66, 2, 4], [56, 4, -20, 1.7, 3], [-46, 0, 2, 1.6, 4], [44, 2, 26, 1.6, 4], [-40, 1, 34, 1.6, 3]]) { karst(fb, x, y - 26, z, 7.5 * s * 0.75, 26, x); pagoda(fb, x, y + 1.2, z, s, l, l % 2 ? '#2a78a8' : '#1f8f7d'); }
   finalize(fst, mat, false); finalize(lampF, lampMat, false); far.add(fst, lampF); for (const g of [fst, lampF]) g.traverse(o => { if (o.isMesh) o.castShadow = false; });
   if (gfx.light) glows.length = nearGlows;
-  finalize(st, mat, false); st.traverse(o => { if (o.isMesh) { o.castShadow = false; } }); scene.add(st);
-  finalize(lampG, lampMat, false); lampG.traverse(o => { if (o.isMesh) o.castShadow = false; }); scene.add(lampG);
+  finalize(st, mat, false); st.traverse(o => { if (o.isMesh) { o.castShadow = false; } }); root.add(st);
+  finalize(lampG, lampMat, false); lampG.traverse(o => { if (o.isMesh) o.castShadow = false; }); root.add(lampG);
   A.lampMat = lampMat;
 
   // ---- montagnes lointaines
@@ -222,23 +221,23 @@ export function buildArena(scene) {
     vertexShader: 'attribute float size; uniform float scale,t; varying float f; void main(){ vec4 p = modelViewMatrix*vec4(position,1.); f = .8+.2*sin(t*5.+position.x*3.); gl_PointSize = size*scale/-p.z; gl_Position = projectionMatrix*p; }',
     fragmentShader: 'varying float f; uniform float dim; void main(){ float d = length(gl_PointCoord-.5)*2.; float a = pow(max(0.,1.-d),2.2)*.55*f; gl_FragColor = vec4(1.,.42,.14,1.)*a; }',
   }));
-  A.halo.frustumCulled = false; scene.add(A.halo);
+  A.halo.frustumCulled = false; root.add(A.halo);
 
   // ---- pétales
-  const PN = gfx.light ? 40 : 110; A.petals = new THREE.InstancedMesh(new THREE.CircleGeometry(0.085, 5), new THREE.MeshBasicMaterial({ color: '#ff9dbf', side: THREE.DoubleSide }), PN); A.petals.frustumCulled = false; scene.add(A.petals);
+  const PN = gfx.light ? 40 : 110; A.petals = new THREE.InstancedMesh(new THREE.CircleGeometry(0.085, 5), new THREE.MeshBasicMaterial({ color: '#ff9dbf', side: THREE.DoubleSide }), PN); A.petals.frustumCulled = false; root.add(A.petals);
   A.pet = Array.from({ length: PN }, () => ({ x: rand(-20, 20), y: rand(0, 11), z: rand(-16, 14), p: rand(0, 6), v: rand(0.5, 1.1) }));
 
-  scene.add(far);
+  root.add(far);
   A.bake = renderer => { // panorama cubique du décor lointain
-    const rt = new THREE.WebGLCubeRenderTarget(768, { colorSpace: THREE.SRGBColorSpace, generateMipmaps: false }), cam = new THREE.CubeCamera(0.5, 400, rt), sc = new THREE.Scene(); cam.position.set(0, 3.5, 3); sc.fog = scene.fog; A.sky.material.uniforms.lin.value = 1; sc.add(A.sky, far, cam); cam.updateMatrixWorld(true); cam.update(renderer, sc); scene.background = rt.texture; A.baked = true;
+    const rt = new THREE.WebGLCubeRenderTarget(768, { colorSpace: THREE.SRGBColorSpace, generateMipmaps: false }), cam = new THREE.CubeCamera(0.5, 400, rt), sc = new THREE.Scene(); cam.position.set(0, 3.5, 3); sc.fog = A.fog; A.sky.material.uniforms.lin.value = 1; sc.add(A.sky, far, cam); cam.updateMatrixWorld(true); cam.update(renderer, sc); A.bg = rt.texture;
   };
   // ---- lumières
-  A.hemi = new THREE.HemisphereLight('#fff0e6', '#b98aa8', 2.05); if (!gfx.light) scene.add(A.hemi);
+  A.hemi = new THREE.HemisphereLight('#fff0e6', '#b98aa8', 2.05); if (!gfx.light) root.add(A.hemi);
   A.sun = new THREE.DirectionalLight('#fff0d0', 2.5); A.sun.position.set(-9, 17, 11); A.sun.castShadow = true;
   A.sun.shadow.mapSize.set(2048, 2048); const sc = A.sun.shadow.camera; sc.left = sc.bottom = -17; sc.right = sc.top = 17; sc.near = 2; sc.far = 48; A.sun.shadow.bias = -0.0006; A.sun.shadow.normalBias = 0.07;
-  if (!gfx.light) scene.add(A.sun);
-  A.rim = new THREE.DirectionalLight('#ff8f6b', 1.1); A.rim.position.set(7, 6, -18); if (!gfx.light) scene.add(A.rim);
-  A.warm = new THREE.PointLight('#ff7a3a', 30, 22, 1.6); A.warm.position.set(0, 4.6, -11); if (!gfx.light) scene.add(A.warm);
+  if (!gfx.light) root.add(A.sun);
+  A.rim = new THREE.DirectionalLight('#ff8f6b', 1.1); A.rim.position.set(7, 6, -18); if (!gfx.light) root.add(A.rim);
+  A.warm = new THREE.PointLight('#ff7a3a', 30, 22, 1.6); A.warm.position.set(0, 4.6, -11); if (!gfx.light) root.add(A.warm);
   A.dim = 1;
 
   const e = new THREE.Euler(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);

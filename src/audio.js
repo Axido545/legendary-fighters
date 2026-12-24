@@ -1,13 +1,26 @@
-// Bruitages 100 % synthétisés avec Web Audio (aucun fichier, aucune musique).
-let ctx, out, noiseBuf, muted = false;
-try { muted = localStorage.getItem('lf-muted') === '1'; } catch { /* stockage indisponible */ }
+// Bruitages synthétisés avec Web Audio et lecture des musiques (aucun fichier son).
+import { songBuffer } from './music.js';
+let ctx, out, noiseBuf, muted = false, musicOn = true, song = null, cur = null;
+try { muted = localStorage.getItem('lf-muted') === '1'; musicOn = localStorage.getItem('lf-music') !== '0'; } catch { /* stockage indisponible */ }
 
 export function initAudio() {
   if (ctx) { if (ctx.state === 'suspended') ctx.resume().catch(() => {}); return; }
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
   ctx = new AC(); const comp = ctx.createDynamicsCompressor(); out = ctx.createGain(); out.gain.value = muted ? 0 : 0.5; out.connect(comp).connect(ctx.destination);
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  document.addEventListener('visibilitychange', () => { if (document.hidden) ctx.suspend().catch(() => {}); else ctx.resume().catch(() => {}); }); playSong();
 }
+// ---------- musique : une boucle à la fois, avec fondu entre les deux thèmes ----------
+function fade() { if (!cur) return; const { s, g } = cur, t = ctx.currentTime; cur = null; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, 0.25); s.stop(t + 1.6); }
+async function playSong() {
+  if (!ctx) return; const want = musicOn ? song : null; if (cur?.name === want) return; if (!want) { fade(); return; }
+  let r; try { r = await songBuffer(ctx, want); } catch (e) { console.warn('Musique indisponible', e); return; }
+  if ((musicOn ? song : null) !== want || cur?.name === want) return; fade();
+  const s = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime; s.buffer = r; s.loop = true; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(want === 'menu' ? 1.2 : 0.95, t + 0.5); s.connect(g).connect(out); s.start(t); cur = { name: want, s, g };
+}
+export function setSong(name) { song = name; playSong(); }
+export const isMusicOn = () => musicOn;
+export function setMusicOn(v) { musicOn = v; try { localStorage.setItem('lf-music', v ? '1' : '0'); } catch { /* idem */ } playSong(); }
 export const isMuted = () => muted;
 export function toggleMute() { muted = !muted; if (out) out.gain.value = muted ? 0 : 0.5; try { localStorage.setItem('lf-muted', muted ? '1' : '0'); } catch { /* idem */ } return muted; }
 

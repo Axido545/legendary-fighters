@@ -1,17 +1,17 @@
 // Boucle de jeu, règles du match, caméra et contrôles.
 import * as THREE from 'three';
-import { buildArena } from './arena.js';
+import { buildMap, MAP_NAMES } from './maps.js';
 import { FX } from './fx.js';
 import { Fighter } from './fighter.js';
 import { AI } from './ai.js';
 import { UI } from './ui.js';
 import { launch, updateProjs, SUPERS } from './powers.js';
 import { ROSTER, DEFAULT_TEAM, DIFF, ALLY } from './roster.js';
-import { sfx, initAudio } from './audio.js';
+import { sfx, initAudio, setSong } from './audio.js';
 import { gfx, rememberSlow } from './gfx.js';
 import { buildChest, coinGeo, toon } from './models.js';
 import { isGold, finishMatch, openChest, openAll } from './loot.js';
-import { damp, dist2, clamp, rand, angDiff } from './util.js';
+import { damp, dist2, clamp, rand, angDiff, pick } from './util.js';
 
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* stockage indisponible */ } } };
 const FOV = 42;
@@ -26,16 +26,24 @@ class Game {
     this.diffKey = DIFF[store.get('lf-diff', 'normal')] ? store.get('lf-diff', 'normal') : 'normal'; this.diff = DIFF[this.diffKey];
     const ok = (t, n) => Array.isArray(t) && t.length === n && new Set(t).size === n && t.every(i => ROSTER.some(r => r.id === i)), t3 = store.get('lf-team', DEFAULT_TEAM), t1 = store.get('lf-solo', ['bebe']);
     this.size = 3; this.foeIds = []; this.teams = { 3: ok(t3, 3) ? t3 : [...DEFAULT_TEAM], 1: ok(t1, 1) ? t1 : ['bebe'] }; // size : 3 contre 3 ou 1 contre 1
-    this.arena = buildArena(this.scene); this.fx = new FX(this.scene);
+    this.maps = {}; this.fx = new FX(this.scene);
     this.all = Object.fromEntries(ROSTER.map(d => [d.id, new Fighter(d, 0, this)])); this.fighters = Object.values(this.all);
-    this.portraits = {}; this.goldPortraits = {}; this.makePortraits(); this.makeChest(); if (gfx.light) this.arena.bake(this.renderer);
-    this.quality = 0; this.dprMax = Math.min(window.devicePixelRatio || 1, 1.75); this.dpr = gfx.light ? Math.min(1, Math.sqrt(300000 / (innerWidth * innerHeight))) : this.dprMax; this.slowT = 0;
+    this.portraits = {}; this.goldPortraits = {}; this.makePortraits(); this.makeChest(); this.quality = 0; this.newMap(); this.freshMap = true;
+    this.dprMax = Math.min(window.devicePixelRatio || 1, 1.75); this.dpr = gfx.light ? Math.min(1, Math.sqrt(300000 / (innerWidth * innerHeight))) : this.dprMax; this.slowT = 0;
     this.camPos = new THREE.Vector3(0, 3, 12); this.camLook = new THREE.Vector3(0, 1.4, 0); this.shift = new THREE.Vector2(); this.shiftTo = new THREE.Vector2(); this.camSnap = true;
     this.input = { keys: new Set(), jx: 0, jy: 0 };
     this.ui = new UI(this); this.resize(); addEventListener('resize', () => this.resize());
     this.bindKeys(); this.toMenu();
     this.last = performance.now(); this.renderer.setAnimationLoop(n => this.frame(n));
   }
+
+  // ---------- maps : construites à la demande, puis gardées ----------
+  setMap(key) {
+    const old = this.arena; if (this.mapKey === key) return; let A = this.maps[key]; if (!A) { A = this.maps[key] = buildMap(this.scene, key); if (gfx.light) A.bake(this.renderer); }
+    if (old) { old.root.visible = false; old.sun.shadow.map?.dispose(); old.sun.shadow.map = null; } this.arena = A; this.mapKey = key; A.root.visible = true; this.scene.fog = A.fog; this.scene.background = A.bg || null; this.mapQuality();
+  }
+  mapQuality() { const s = this.arena.sun, n = this.quality >= 2 ? 1024 : 2048; if (s.shadow.mapSize.x !== n) { s.shadow.mapSize.set(n, n); s.shadow.map?.dispose(); s.shadow.map = null; } s.castShadow = this.quality < 4; }
+  newMap() { this.setMap(pick(Object.keys(MAP_NAMES).filter(k => k !== this.mapKey))); }
 
   // ---------- portraits rendus depuis les modèles 3D ----------
   makePortraits() {
@@ -44,7 +52,7 @@ class Game {
     R.setPixelRatio(1); R.setSize(256, 256, false);
     for (const f of this.fighters) {
       sc.background = new THREE.Color(f.def.bg); sc.add(f.root); f.reset(0, 0, 0.35); for (let i = 0; i < 30; i++) f.animate(0.05); f.expr = 'ready';
-      f.root.updateMatrixWorld(true); f.m.J.hd.getWorldPosition(v); const big = { ogre: 4.0, toaster: 3.5, maitre: 3.35, poulpe: 3.9, bebe: 3.8, mamie: 3.3, feu: 3.9, glace: 3.8, eclair: 3.9 }[f.id], dy = { ogre: 0.42, poulpe: 0.52, bebe: 0.5, toaster: 0.42, maitre: 0.36, mamie: 0.5, feu: 0.52, glace: 0.42, eclair: 0.46 }[f.id];
+      f.root.updateMatrixWorld(true); f.m.J.hd.getWorldPosition(v); const big = { ogre: 4.0, toaster: 3.5, maitre: 3.35, poulpe: 3.9, bebe: 3.8, mamie: 3.3, feu: 3.9, glace: 3.8, eclair: 3.9, pirate: 3.7, requin: 4.1, cosmo: 3.7, ali: 3.6 }[f.id], dy = { ogre: 0.42, poulpe: 0.52, bebe: 0.5, toaster: 0.42, maitre: 0.36, mamie: 0.5, feu: 0.52, glace: 0.42, eclair: 0.46, pirate: 0.44, requin: 0.4, cosmo: 0.42, ali: 0.44 }[f.id];
       cam.position.set(v.x + 0.5, v.y + dy + 0.15, v.z + big); cam.lookAt(v.x, v.y + dy, v.z); 
       for (const out of [this.goldPortraits, this.portraits]) { f.setGold(out === this.goldPortraits); if (f.gold) sc.background.set('#7a4a12'); else sc.background.set(f.def.bg); R.render(sc, cam); out[f.id] = R.domElement.toDataURL('image/jpeg', 0.88); }
       this.scene.add(f.root);
@@ -109,7 +117,7 @@ class Game {
 
   // ---------- menu ----------
   toMenu() {
-    this.hideChest();    this.clearFight(); this.phase = 'menu'; this.paused = false; this.size = 3; this.foeIds = []; this.player = null; this.layoutMenu(); this.camSnap = true; this.ui.show('menu');
+    this.hideChest();    this.clearFight(); this.phase = 'menu'; this.paused = false; this.size = 3; this.foeIds = []; this.player = null; this.layoutMenu(); this.camSnap = true; this.ui.show('menu'); setSong('menu');
   }
   hideChest() { this.chest.root.visible = false; this.chest.coins.forEach(m => { m.visible = false; }); this.hero = null; }
   layoutMenu() {
@@ -124,6 +132,7 @@ class Game {
   // ---------- match ----------
   startMatch() {
     this.hideChest(); this.clearFight(); store.set('lf-team', this.teams[3]); store.set('lf-solo', this.teams[1]); store.set('lf-diff', this.diffKey); this.diff = DIFF[this.diffKey];
+    if (this.freshMap) this.freshMap = false; else this.newMap(); setSong('fight'); // le premier combat garde la map du menu, les suivants en changent
     if (this.phase === 'chest') this.foeIds = []; this.lineUp(); const N = this.size, A = this.fighters.slice(0, N);
     const z = [0, -3.2, 3.2];
     this.fighters.forEach((f, i) => { const me = i < N; f.team = me ? 0 : 1; f.setGold(me && isGold(f.id)); f.reset((me ? -1 : 1) * (i % N ? 5.6 : 4.6), z[i % N], me ? Math.PI / 2 : -Math.PI / 2); f.ai = new AI(f, this, me ? ALLY : this.diff); });
@@ -205,12 +214,12 @@ class Game {
     this.phT = (this.phT || 0) + dt;
     if (Math.random() < 0.1) for (const f of this.fighters) if (f.gold && f.root.visible) this.fx.spark(f.center(), ['#fff6c0'], 1, { v: 0.5, r: f.r * 1.6, life: 0.7, s: 0.32 });
     for (const f of this.fighters) if (f.root.visible && !f.gold && Math.random() < 0.12) { // petites particules des éléments
-      if (f.id === 'feu') { const c = f.center(); c.y += f.def.h * 0.5; this.fx.spark(c, ['#ff7a1e', '#ffc23e'], 1, { v: 1, up: 1.6, r: 0.3, life: 0.5, s: 0.32 }); } else if (f.id === 'glace') this.fx.spark(f.center(), '#dff7ff', 1, { v: 0.4, up: -0.6, r: 0.8, life: 0.8, s: 0.2 }); else if (f.id === 'eclair') this.fx.spark(f.center(), ['#ffe23e', '#a88cff'], 1, { v: 3, r: 0.6, life: 0.16, s: 0.26 });
+      if (f.id === 'feu') { const c = f.center(); c.y += f.def.h * 0.5; this.fx.spark(c, ['#ff7a1e', '#ffc23e'], 1, { v: 1, up: 1.6, r: 0.3, life: 0.5, s: 0.32 }); } else if (f.id === 'requin') this.fx.spark(f.center(), '#a8ecff', 1, { v: 0.6, up: -0.5, g: 6, r: 0.6, life: 0.5, s: 0.18 }); else if (f.id === 'glace') this.fx.spark(f.center(), '#dff7ff', 1, { v: 0.4, up: -0.6, r: 0.8, life: 0.8, s: 0.2 }); else if (f.id === 'eclair') this.fx.spark(f.center(), ['#ffe23e', '#a88cff'], 1, { v: 3, r: 0.6, life: 0.16, s: 0.26 });
     }
     if (this.phase === 'chest') { this.chestStep(dt); return; }
     if (this.phase === 'menu') { for (const f of this.fighters) { f.t += dt; f.st += dt; f.animate(dt); } if ((this.tauntT -= dt) < 0) { this.tauntT = rand(1.4, 2.6); const f = this.fighters[(Math.random() * this.fighters.length) | 0]; f.expr = 'happy'; f.setState('taunt', 1.5); setTimeout(() => { if (this.phase === 'menu') f.expr = 'ready'; }, 1500); } return; }
     if (this.phase === 'intro' && this.phT > 3.1) { this.phase = 'fight'; this.ui.fight(); sfx('gong'); this.fx.ring({ x: 0, y: 0, z: 0 }, '#ffe26a', 13, 0.8); this.camSnap = false; for (const f of this.fighters) if (f.state === 'taunt') f.setState('free'); }
-    if (this.phase === 'ending') { for (const f of this.fighters) if (f.team === this.winner && f.alive && f.state === 'free' && this.phT > 0.9) f.setState('win'); if (this.phT > 3.6) { this.phase = 'end'; this.ui.end(this.winner === 0, finishMatch(this.winner === 0, this.diffKey)); sfx(this.winner === 0 ? 'win' : 'lose'); } }
+    if (this.phase === 'ending') { for (const f of this.fighters) if (f.team === this.winner && f.alive && f.state === 'free' && this.phT > 0.9) f.setState('win'); if (this.phT > 3.6) { this.phase = 'end'; this.ui.end(this.winner === 0, finishMatch(this.winner === 0, this.diffKey)); sfx(this.winner === 0 ? 'win' : 'lose'); setSong('menu'); } }
     if (this.phase === 'end') { for (const f of this.fighters) if (f.team === this.winner && f.alive && f.state === 'free') f.setState('win'); if (Math.random() < 0.09) { const c = new THREE.Vector3(rand(-9, 9), rand(6, 11), rand(-13, -5)); this.fx.spark(c, [['#ff5a3a', '#ffd23e'], ['#5fe0ff', '#ffffff'], ['#ff7eb0', '#ffe26a'], ['#7dff9a', '#ffffff']][(Math.random() * 4) | 0], 34, { v: 7, g: 4, life: 1.1, s: 0.42, drag: 1.4 }); } }
     this.step(dt);
   }
@@ -259,7 +268,7 @@ class Game {
       const to = T > 0.04 ? this.dpr * 0.86 : T < 0.024 ? this.dpr * 1.1 : this.dpr, d = clamp(to, lo, hi); this.adT = 0; if (Math.abs(d - this.dpr) > 0.015) { this.dpr = d; this.resizeQ(); } return;
     }
     if (this.adT > 3 && this.slowT > 0.0235) {
-      this.quality++; this.adT = 0; if (this.quality === 1) this.dpr = Math.min(this.dpr, 1.25); else if (this.quality === 2) { this.dpr = Math.min(this.dpr, 1); const sh = this.arena.sun.shadow; sh.mapSize.set(1024, 1024); sh.map?.dispose(); sh.map = null; } else if (this.quality === 3) this.dpr = 0.75; else if (this.quality === 4) this.arena.sun.castShadow = false; else { if (this.quality === 6 && this.slowT > 0.03) rememberSlow(); return; } this.resizeQ();
+      this.quality++; this.adT = 0; if (this.quality === 1) this.dpr = Math.min(this.dpr, 1.25); else if (this.quality === 2) { this.dpr = Math.min(this.dpr, 1); this.mapQuality(); } else if (this.quality === 3) this.dpr = 0.75; else if (this.quality === 4) this.mapQuality(); else { if (this.quality === 6 && this.slowT > 0.03) rememberSlow(); return; } this.resizeQ();
     }
   }
   resizeQ() { this.renderer.setPixelRatio(this.dpr); this.renderer.setSize(this.w, this.h, false); this.ptScale = this.h * this.dpr / (2 * Math.tan(this.camera.fov * Math.PI / 360)); }

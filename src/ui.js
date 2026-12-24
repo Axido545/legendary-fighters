@@ -1,11 +1,15 @@
 // Menus, HUD et commandes tactiles.
 import * as THREE from 'three';
 import { ROSTER, byId, DIFF } from './roster.js';
-import { sfx, toggleMute, isMuted } from './audio.js';
+import { sfx, toggleMute, isMuted, isMusicOn, setMusicOn } from './audio.js';
 import { clamp } from './util.js';
 import { gfx, setPref } from './gfx.js';
-import { bag, LOOT, SKIN_PRICE, buySkin, wearSkin, isGold, useCode, PASS, passGift } from './loot.js';
+import { bag, LOOT, SKIN_PRICE, buySkin, wearSkin, isGold, useCode, PASS, passGift, chestCount, CUP_STEP, CUP_CHESTS } from './loot.js';
+import { MAP_NAMES } from './maps.js';
 
+const fr = n => n.toLocaleString('fr-FR'), short = n => n.toLocaleString('fr-FR', n > 99999 ? { notation: 'compact' } : {});
+const boxes = n => { const s = short(n); return s + (/M/.test(s) ? ' DE' : '') + ' COFFRES'; };
+const CUP = '<svg class="cup" viewBox="0 0 32 30" aria-hidden="true"><path d="M8 5H3c0 7 3 10 7 11M24 5h5c0 7-3 10-7 11" fill="none" stroke="#ffc93c" stroke-width="3"/><path d="M8 2h16v9a8 8 0 0 1-16 0zM14 18h4v5h-4zM9 23h14v5H9z" fill="#ffc93c"/></svg>';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const el = (cls, html = '', tag = 'div') => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };
 const v = new THREE.Vector3();
@@ -21,7 +25,7 @@ export class UI {
     click('[data-go=chest]', () => G.toChest()); click('[data-go=chests]', () => G.toChest(true)); click('[data-go=skins]', () => { if (G.phase !== 'menu') G.toMenu(); this.show('skins'); $('#code-msg').textContent = ''; $('#code-in').value = ''; this.skins(); });
     $('#code').addEventListener('submit', e => {
       e.preventDefault(); const i = $('#code-in'), m = $('#code-msg'); if (!i.value.trim()) { i.focus(); return; }
-      const r = useCode(i.value); m.className = r.ok ? 'ok' : 'ko'; m.textContent = r.ok ? 'Code accepté : ' + (r.pass ? `pass terminé, +${r.chests} coffres !` : r.coins ? `+${r.coins.toLocaleString('fr-FR')} pièces !` : `+${r.chests} coffres !`) : r.why === 'full' ? 'Ton pass est déjà terminé.' : r.why === 'used' ? 'Tu as déjà utilisé ce code sur cet appareil.' : 'Ce code n’existe pas. Vérifie l’orthographe.';
+      const r = useCode(i.value); m.className = r.ok ? 'ok' : 'ko'; m.textContent = r.ok ? 'Code accepté : ' + (r.pass ? `pass terminé, +${r.chests} coffres !` : r.cups ? `+${fr(r.cups)} trophées et +${fr(r.chests)} coffres !` : r.coins ? `+${r.coins.toLocaleString('fr-FR')} pièces !` : `+${fr(r.chests)} coffres !`) : r.why === 'full' ? 'Ton pass est déjà terminé.' : r.why === 'used' ? 'Tu as déjà utilisé ce code sur cet appareil.' : 'Ce code n’existe pas. Vérifie l’orthographe.';
       sfx(r.ok ? 'jackpot' : 'ui'); if (r.ok) { i.value = ''; i.blur(); } this.skins();
     });
     click('[data-go=controls]', () => { $('#controls').hidden = false; $('#controls .close').focus(); }); click('#controls .close', () => { $('#controls').hidden = true; });
@@ -29,6 +33,7 @@ export class UI {
     click('.mute', () => { toggleMute(); this.mute(); }); this.mute();
     addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#controls').hidden) { $('#controls').hidden = true; e.stopImmediatePropagation(); } }, true);
     $('#gfx').append(...[['auto', 'Auto'], ['high', 'Beaux'], ['light', 'Légers']].map(([k, n]) => { const b = el('', n, 'button'); b.type = 'button'; b.setAttribute('aria-pressed', gfx.pref === k); b.onclick = () => { if (gfx.pref !== k) setPref(k); }; return b; }));
+    $('#mus').append(...[[true, 'Oui'], [false, 'Non']].map(([k, n]) => { const b = el('', n, 'button'); b.type = 'button'; b.setAttribute('aria-pressed', isMusicOn() === k); b.onclick = () => { setMusicOn(k); [...$('#mus').children].forEach(c => c.setAttribute('aria-pressed', c === b)); }; return b; }));
     if (gfx.pref === 'auto' && gfx.light) $('#gfxh').textContent = 'Mode léger choisi pour cet appareil.';
     // équipe
     $('#roster').append(...ROSTER.map(d => { const b = el('pick', `<img alt="" src="${G.portraits[d.id]}"><span>${d.short}</span><i></i>`, 'button'); b.type = 'button'; b.dataset.id = d.id; b.style.setProperty('--c', d.color); b.onclick = () => { sfx('ui'); this.toggle(d.id); }; b.onpointerenter = () => this.info(d.id); b.onfocus = () => this.info(d.id); return b; }));
@@ -47,11 +52,11 @@ export class UI {
 
   // ---------- pièces, coffres et skins ----------
   bank() {
-    const n = bag.chests.length; $$('.purse').forEach(e => { e.innerHTML = `<i class="coin"></i>${bag.coins.toLocaleString('fr-FR', bag.coins > 99999 && e.closest('.bank') ? { notation: 'compact' } : {})}<small>pièces</small>`; });
-    $$('.wait').forEach(b => { b.hidden = !n; b.textContent = n > 1 ? `OUVRIR ${n} COFFRES` : 'OUVRIR 1 COFFRE'; });
+    const n = chestCount(); $$('.cups').forEach(e => { e.innerHTML = `${CUP}${short(bag.cups)}<small>trophées</small>`; }); $$('.purse').forEach(e => { e.innerHTML = `<i class="coin"></i>${bag.coins.toLocaleString('fr-FR', bag.coins > 99999 && e.closest('.bank') ? { notation: 'compact' } : {})}<small>pièces</small>`; });
+    $$('.wait').forEach(b => { b.hidden = !n; b.textContent = n > 1 ? `OUVRIR ${boxes(n)}` : 'OUVRIR 1 COFFRE'; });
   }
   pass() {
-    this.bank(); const n = bag.pass; $('#pass-n').textContent = n >= PASS ? 'Terminé !' : `${n} / ${PASS}`; $('#pass-bar i').style.transform = `scaleX(${n / PASS})`;
+    this.bank(); const n = bag.pass; $('#pass-n').textContent = n >= PASS ? 'Terminé !' : `${n} / ${PASS}`; $('#pass-bar i').style.transform = `scaleX(${n / PASS})`; const c = bag.cups % CUP_STEP; $('#cup-n').innerHTML = `${CUP}${short(bag.cups)}`; $('#cup-bar i').style.transform = `scaleX(${c / CUP_STEP})`; $('#cup-next').textContent = `Une partie donne 10 trophées. Encore ${fr(CUP_STEP - c)} pour recevoir ${CUP_CHESTS} coffres.`;
     $$('.cell').forEach((c, i) => { const g = passGift(i + 1), s = i < n ? 'done' : i === n ? 'next' : ''; c.classList.toggle('done', i < n); c.classList.toggle('next', i === n); c.setAttribute('aria-label', `Case ${i + 1}, ${g} coffre${g > 1 ? 's' : ''}${s === 'done' ? ', gagnée' : s ? ', prochaine case' : ''}`); });
     $('.cell.next')?.scrollIntoView({ block: 'nearest' });
   }
@@ -64,9 +69,9 @@ export class UI {
   }
   chest() { this.show('chest'); $('#loot').innerHTML = ''; $('#chest nav').hidden = true; $('#chest').classList.remove('skin'); }
   loot(r) {
-    const n = bag.chests.length, d = r.skin && byId[r.skin]; this.bank();
-    $('#loot').innerHTML = (d ? (r.skins?.length > 1 ? `<h2>${r.skins.length}&nbsp;SKINS OR&nbsp;!</h2><strong>${r.skins.map(i => byId[i].short).join(', ')}</strong>` : `<h2>SKIN OR&nbsp;!</h2><strong>${d.name}</strong>`) : '') + `<p class="won"><i class="coin"></i>+${r.coins.toLocaleString('fr-FR')} pièces</p><small>${r.n > 1 ? `${r.n} coffres ouverts. ` : ''}Tu as ${bag.coins.toLocaleString('fr-FR')} pièces${d ? (r.skins?.length > 1 ? '. Les skins sont déjà équipés.' : '. Le skin est déjà équipé.') : '.'}</small>`;
-    $('#chest').classList.toggle('skin', !!d); $('#btn-next').hidden = !n; $('#btn-all').hidden = n < 2; $('#btn-all').textContent = `TOUT OUVRIR (${n})`; $('#btn-play').classList.toggle('big', !n); $('#chest nav').hidden = false;
+    const n = chestCount(), d = r.skin && byId[r.skin]; this.bank();
+    $('#loot').innerHTML = (d ? (r.skins?.length > 1 ? `<h2>${r.skins.length}&nbsp;SKINS OR&nbsp;!</h2><strong>${r.skins.map(i => byId[i].short).join(', ')}</strong>` : `<h2>SKIN OR&nbsp;!</h2><strong>${d.name}</strong>`) : '') + `<p class="won"><i class="coin"></i>+${r.coins.toLocaleString('fr-FR')} pièces</p><small>${r.n > 1 ? `${fr(r.n)} coffres ouverts. ` : ''}Tu as ${bag.coins.toLocaleString('fr-FR')} pièces${d ? (r.skins?.length > 1 ? '. Les skins sont déjà équipés.' : '. Le skin est déjà équipé.') : '.'}</small>`;
+    $('#chest').classList.toggle('skin', !!d); $('#btn-next').hidden = !n; $('#btn-all').hidden = n < 2; $('#btn-all').textContent = `TOUT OUVRIR (${short(n)})`; $('#btn-play').classList.toggle('big', !n); $('#chest nav').hidden = false;
   }
 
   // ---------- choix d'équipe ----------
@@ -91,7 +96,7 @@ export class UI {
       c.style.setProperty('--c', f.def.color); box.append(c); this.cards.set(f, { c, v: c.querySelector('.v'), gh: c.querySelector('.gh'), en: c.querySelector('.en i'), g: 1, hp: -1, e: -1 });
       const h = el('head t' + t, '<i><b></b></i>'); $('#world').append(h); this.heads.set(f, { e: h, b: h.querySelector('b'), hp: -1 }); } }
     this.floats.forEach(f => { f.t = 9; f.e.style.opacity = 0; }); this.setPlayer(); this.kos();
-    this.msg('Prépare-toi', 'soft', 2.6);
+    this.msg(MAP_NAMES[G.mapKey], 'soft', 2.6);
   }
   setPlayer() { const p = this.G.player; for (const [f, c] of this.cards) c.c.classList.toggle('me', f === p); const d = p.def; const L = { punch: d.j[0].n, kick: d.k.n, special: d.l.n, super: d.u.n }; for (const k in L) $(`#acts [data-act=${k}] span`).textContent = L[k]; $('#acts').style.setProperty('--c', d.color); this.arrow.textContent = 'TOI'; }
   kos() { const k = this.G.koCount; $('#ko').innerHTML = `<b>${k[0]}</b><span>KO</span><b>${k[1]}</b>`; }
@@ -106,8 +111,8 @@ export class UI {
   pause(on) { $('#pause').hidden = !on; if (!on) { $('#controls').hidden = true; document.activeElement?.blur?.(); } }
   end(win, gift) {
     const G = this.G, s = Math.round(G.fightTime), mvp = [...G.allies(0)].sort((a, b) => b.dealt - a.dealt)[0]; this.show('end'); $('#end').className = 'screen ' + (win ? 'win' : 'lose'); $('#end h2').textContent = win ? 'VICTOIRE' : 'DÉFAITE';
-    const nb = bag.chests.length, solo = G.size === 1; $('#end').classList.toggle('loot', nb > 0); $('#btn-chest').hidden = !nb; $('#btn-chest').textContent = nb > 1 ? `OUVRIR ${nb} COFFRES` : 'OUVRIR LE COFFRE'; $('#btn-again').classList.toggle('big', !nb); $('#btn-team').textContent = solo ? 'CHANGER DE HÉROS' : "CHANGER D'ÉQUIPE";
-    $('#end p').textContent = (win ? 'Victoire : +1 coffre.' : solo ? 'Au tapis ! Tu te relèveras.' : 'Équipe au tapis ! Elle se relèvera.') + (gift?.level ? ` Pass, case ${gift.level} : +${gift.pass} coffre${gift.pass > 1 ? 's' : ''}.` : '');
+    const nb = chestCount(), solo = G.size === 1; $('#end').classList.toggle('loot', nb > 0); $('#btn-chest').hidden = !nb; $('#btn-chest').textContent = nb > 1 ? `OUVRIR ${boxes(nb)}` : 'OUVRIR LE COFFRE'; $('#btn-again').classList.toggle('big', !nb); $('#btn-team').textContent = solo ? 'CHANGER DE HÉROS' : "CHANGER D'ÉQUIPE";
+    $('#end p').textContent = (win ? 'Victoire : +1 coffre.' : solo ? 'Au tapis ! Tu te relèveras.' : 'Équipe au tapis ! Elle se relèvera.') + (gift?.level ? ` Pass, case ${gift.level} : +${gift.pass} coffre${gift.pass > 1 ? 's' : ''}.` : '') + (gift ? ` +${gift.cups} trophées.` : '') + (gift?.tier ? ` ${fr(Math.floor(bag.cups / CUP_STEP) * CUP_STEP)} trophées atteints : +${gift.tier} coffres !` : '');
     $('#stats').innerHTML = `<div><dt>Durée</dt><dd>${(s / 60) | 0}:${String(s % 60).padStart(2, '0')}</dd></div><div><dt>KO</dt><dd>${G.koCount[0]} – ${G.koCount[1]}</dd></div><div><dt>Meilleur combo</dt><dd>${G.combo.best}</dd></div><div class="mvp"><img alt="" src="${G.face(mvp)}"><span><dt>Plus gros cogneur</dt><dd>${mvp.def.short}</dd><small>${mvp.dealt} dégâts</small></span></div>`;
   }
 

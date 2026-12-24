@@ -2,8 +2,8 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>Legendary Fighters 3 vs 3</title>
-<meta name="claude:search" content="Jeu de combat arcade 3D en 3 contre 3 ou 1 contre 1, jouable au clavier ou au tactile. On compose son équipe parmi neuf combattants cartoon (vieux maître, bébé guerrier, mamie, ogre, poulpe ninja, grille-pain robot, feu, glace, éclair) et on affronte l'IA dans une arène asiatique fantastique. Fighting game, beat 'em up, three.js.">
+<title>Papi et son Goku</title>
+<meta name="claude:search" content="Papi et son Goku : jeu de combat arcade 3D en 3 contre 3 ou 1 contre 1, jouable au clavier ou au tactile. On compose son équipe parmi treize combattants cartoon (vieux maître, bébé guerrier, mamie, ogre, poulpe ninja, grille-pain robot, feu, glace, éclair, pirate, requin, astronaute, Ali et ses claquettes) et on affronte l'IA dans six maps tirées au hasard, en musique. Fighting game, beat 'em up, three.js.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#7d1f1c">
 <style>/*CSS*/</style>
@@ -12,7 +12,7 @@
 <canvas id="scene" aria-label="Arène de combat en 3D"></canvas>
 
 <section id="menu" class="screen" hidden>
-  <div class="logo"><h1><span>LEGENDARY</span><span>FIGHTERS</span></h1><p class="vs">3 VS 3</p></div>
+  <div class="logo"><h1><span>PAPI ET</span><span>SON GOKU</span></h1><p class="vs">3 VS 3</p></div>
   <nav>
     <button class="btn big" data-go="play">JOUER</button>
     <button class="btn" data-go="solo">1 CONTRE 1</button>
@@ -21,7 +21,7 @@
     <button class="btn" data-go="skins">SKINS OR</button>
     <button class="btn" data-go="controls">COMMANDES</button>
   </nav>
-  <div class="bank"><span class="purse"></span><button class="btn sm wait" data-go="chest" hidden></button></div>
+  <div class="bank"><span class="purse"></span><span class="cups"></span><button class="btn sm wait" data-go="chest" hidden></button></div>
   <button class="ic mute"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/><path class="x" d="M16.5 9.5l5 5m0-5l-5 5"/></svg></button>
 </section>
 
@@ -81,6 +81,7 @@
     <p>Chaque partie terminée, gagnée ou perdue, te fait avancer d'une case. Une case donne 1 coffre, la dernière en donne 20.</p>
     <div id="pass-bar"><i></i></div>
     <ol id="cells"></ol>
+    <div class="cuprow"><span id="cup-n"></span><div><div id="cup-bar"><i></i></div><p id="cup-next"></p></div></div>
     <footer><button class="btn sm ghost" data-go="menu">RETOUR</button><button class="btn sm wait" data-go="chest" hidden></button></footer></div>
 </section>
 
@@ -91,7 +92,7 @@
       <ul><li><kbd>J</kbd>Coup de poing</li><li><kbd>K</kbd>Coup de pied</li><li><kbd>L</kbd>Attaque spéciale</li><li><kbd>U</kbd>Super attaque</li><li><kbd>C</kbd>Changer de caméra</li><li><kbd>Échap</kbd>Pause</li></ul>
       <div class="tips"><h3>Pour bien cogner</h3><p><b>J J J</b> enchaîne trois coups, le dernier projette.</p><p><b>J J K</b> termine l'enchaînement au pied.</p><p><b>Espace puis J ou K</b> déclenche une attaque plongeante.</p><p>Donner et recevoir des coups remplit la jauge jaune. Pleine, elle libère la super attaque.</p><p>Sur mobile : le joystick à gauche, les boutons à droite. Touche un portrait pour prendre ce combattant.</p></div>
     </div>
-    <footer><div class="row"><span id="gl">Graphismes</span><div id="gfx" class="seg" role="group" aria-labelledby="gl"></div><small id="gfxh">Changer recharge le jeu.</small></div><button class="btn sm close">COMPRIS</button></footer></div>
+    <footer><div class="row"><span id="gl">Graphismes</span><div id="gfx" class="seg" role="group" aria-labelledby="gl"></div><small id="gfxh">Changer recharge le jeu.</small></div><div class="row"><span id="ml">Musique</span><div id="mus" class="seg" role="group" aria-labelledby="ml"></div></div><button class="btn sm close">COMPRIS</button></footer></div>
 </section>
 
 <div id="fatal" hidden><h2>Impossible de lancer le jeu</h2><p></p></div>
