@@ -46,6 +46,8 @@ const S = {
   swap: () => { tone('triangle', 500, 760, 0.08, 0.25); tone('triangle', 760, 1140, 0.1, 0.25, 0.07); },
   ready: () => { [660, 880, 1175].forEach((f, i) => tone('triangle', f, f, 0.16, 0.2, i * 0.07)); },
   win: () => { [392, 523, 659, 784, 1046].forEach((f, i) => tone('triangle', f, f, 0.35, 0.28, i * 0.12)); },
+  zap: () => { noise(0.22, 5200, 900, 0.6, 0.8); tone('sawtooth', 1400, 90, 0.2, 0.28); tone('sine', 110, 34, 0.35, 0.6); },
+  shatter: () => { for (let i = 0; i < 5; i++) tone('triangle', r(1700, 3600), r(1200, 2000), 0.13, 0.15, i * 0.03); noise(0.14, 5200, 2600, 0.35, 0.9); },
   coins: () => { for (let i = 0; i < 9; i++) tone('triangle', r(1500, 2500), r(1500, 2500), 0.12, 0.16, i * 0.07); },
   rattle: () => { for (let i = 0; i < 4; i++) { noise(0.06, 900, 400, 0.35, 1.2, i * 0.12); tone('triangle', 190, 120, 0.06, 0.25, i * 0.12); } },
   jackpot: () => { [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => tone('triangle', f, f, 0.4, 0.26, i * 0.09)); },

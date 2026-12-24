@@ -28,7 +28,7 @@ export class Fighter {
   }
   reset(x, z, yaw) {
     this.pos.set(x, 0, z); this.vel.set(0, 0, 0); this.yaw = yaw; this.hp = this.maxHp = Math.round(this.def.hp * 1.65); this.energy = 25; this.cdL = 0; this.cdDodge = 0;
-    this.inv = 0; this.combo = 0; this.comboT = 0; this.juggle = 0; this.stagger = 0; this.flash = 0; this.sMul = 1; this.sTo = 1; this.inked = 0; this.t = rand(0, 9); this.ph = 0; this.buf = {}; this.mx = this.mz = 0;
+    this.inv = 0; this.combo = 0; this.comboT = 0; this.juggle = 0; this.stagger = 0; this.flash = 0; this.sMul = 1; this.sTo = 1; this.inked = 0; this.frozen = 0; this.t = rand(0, 9); this.ph = 0; this.buf = {}; this.mx = this.mz = 0;
     this.dealt = 0; this.target = null; this.expr = 'ready'; this.blinkT = rand(1, 4); this.setState('free'); this.cur.rg[0] = this.cur.rg[1] = this.cur.rg[2] = 0; this.cur.lie[0] = 0; this.readyRang = false;
   }
   setGold(on) { if (!!on === !!this.gold) return; this.gold = !!on; paintGold(this.root, this.gold); }
@@ -102,10 +102,10 @@ export class Fighter {
   update(dt) {
     const G = this.game; this.st += dt; this.t += dt;
     for (const k in this.buf) this.buf[k] -= dt;
-    this.cdL = Math.max(0, this.cdL - dt); this.cdDodge = Math.max(0, this.cdDodge - dt); this.inv = Math.max(0, this.inv - dt); this.inked = Math.max(0, this.inked - dt);
+    this.cdL = Math.max(0, this.cdL - dt); this.cdDodge = Math.max(0, this.cdDodge - dt); this.inv = Math.max(0, this.inv - dt); this.inked = Math.max(0, this.inked - dt); this.frozen = Math.max(0, this.frozen - dt);
     if (this.comboT > 0) this.comboT -= dt; if ((this.juggleT -= dt) < 0) this.juggle = 0; if ((this.staggerT -= dt) < 0) this.stagger = 0;
     this.sMul = damp(this.sMul, this.sTo, 9, dt);
-    const speed = this.def.speed * (this.inked > 0 ? 0.55 : 1), fr = k => { const f = Math.exp(-k * dt); this.vel.x *= f; this.vel.z *= f; };
+    const speed = this.def.speed * (this.frozen > 0 ? 0.42 : this.inked > 0 ? 0.55 : 1), fr = k => { const f = Math.exp(-k * dt); this.vel.x *= f; this.vel.z *= f; };
     if (this.alive && G.phase === 'fight') this.tryActions();
 
     switch (this.state) {
@@ -207,7 +207,7 @@ export class Fighter {
     setExpression(this.m, this.alive ? (this.state === 'fly' || this.state === 'down' ? 'hurt' : this.expr) : 'ko', blink);
     // éclair blanc / rouge d'impact
     this.flash = Math.max(0, this.flash - dt * 6); const e = this.mat.emi || this.mat.emissive;
-    if (this.flash > 0) e.setRGB(this.flash * 0.9, this.flash * 0.55, this.flash * 0.45); else if (this.inked > 0) e.setRGB(0.08, 0, 0.2); else if (this.glowC) e.set(this.glowC).multiplyScalar(0.13 + Math.sin(this.t * 18) * 0.06); else e.setRGB(0, 0, 0);
+    if (this.flash > 0) e.setRGB(this.flash * 0.9, this.flash * 0.55, this.flash * 0.45); else if (this.frozen > 0) e.setRGB(0.02, 0.2, 0.42); else if (this.inked > 0) e.setRGB(0.08, 0, 0.2); else if (this.glowC) e.set(this.glowC).multiplyScalar(0.13 + Math.sin(this.t * 18) * 0.06); else e.setRGB(0, 0, 0);
     this.shadow.position.set(this.pos.x, 0.025, this.pos.z); const ss = this.r * 3.6 * clamp(1 - this.pos.y * 0.12, 0.4, 1); this.shadow.scale.set(ss, ss, 1);
   }
 }

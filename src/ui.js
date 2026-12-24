@@ -4,7 +4,7 @@ import { ROSTER, byId, DIFF } from './roster.js';
 import { sfx, toggleMute, isMuted } from './audio.js';
 import { clamp } from './util.js';
 import { gfx, setPref } from './gfx.js';
-import { bag, LOOT, SKIN_PRICE, buySkin, wearSkin, isGold, useCode } from './loot.js';
+import { bag, LOOT, SKIN_PRICE, buySkin, wearSkin, isGold, useCode, PASS, passGift } from './loot.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const el = (cls, html = '', tag = 'div') => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };
@@ -17,11 +17,11 @@ export class UI {
     if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
     addEventListener('touchstart', () => document.body.classList.add('touch'), { passive: true, once: true });
     const click = (s, f) => $$(s).forEach(b => b.addEventListener('click', () => { sfx('ui'); f(b); }));
-    click('[data-go=play]', () => G.startMatch()); click('[data-go=team]', () => { if (G.phase !== 'menu') G.toMenu(); this.openTeam(); }); click('[data-go=menu]', () => G.toMenu());
+    click('[data-go=play]', () => G.startMatch()); click('[data-go=team]', () => { const n = G.phase === 'menu' ? 3 : G.size; if (G.phase !== 'menu') G.toMenu(); this.openTeam(n); }); click('[data-go=solo]', () => this.openTeam(1)); click('[data-go=pass]', () => { this.show('pass'); this.pass(); }); click('[data-go=menu]', () => G.toMenu());
     click('[data-go=chest]', () => G.toChest()); click('[data-go=chests]', () => G.toChest(true)); click('[data-go=skins]', () => { if (G.phase !== 'menu') G.toMenu(); this.show('skins'); $('#code-msg').textContent = ''; $('#code-in').value = ''; this.skins(); });
     $('#code').addEventListener('submit', e => {
       e.preventDefault(); const i = $('#code-in'), m = $('#code-msg'); if (!i.value.trim()) { i.focus(); return; }
-      const r = useCode(i.value); m.className = r.ok ? 'ok' : 'ko'; m.textContent = r.ok ? 'Code accepté : ' + (r.coins ? `+${r.coins.toLocaleString('fr-FR')} pièces !` : `+${r.chests} coffres !`) : r.why === 'used' ? 'Tu as déjà utilisé ce code sur cet appareil.' : 'Ce code n’existe pas. Vérifie l’orthographe.';
+      const r = useCode(i.value); m.className = r.ok ? 'ok' : 'ko'; m.textContent = r.ok ? 'Code accepté : ' + (r.pass ? `pass terminé, +${r.chests} coffres !` : r.coins ? `+${r.coins.toLocaleString('fr-FR')} pièces !` : `+${r.chests} coffres !`) : r.why === 'full' ? 'Ton pass est déjà terminé.' : r.why === 'used' ? 'Tu as déjà utilisé ce code sur cet appareil.' : 'Ce code n’existe pas. Vérifie l’orthographe.';
       sfx(r.ok ? 'jackpot' : 'ui'); if (r.ok) { i.value = ''; i.blur(); } this.skins();
     });
     click('[data-go=controls]', () => { $('#controls').hidden = false; $('#controls .close').focus(); }); click('#controls .close', () => { $('#controls').hidden = true; });
@@ -35,6 +35,7 @@ export class UI {
     $('#diff').append(...Object.entries(DIFF).map(([k, d]) => { const b = el('', d.n, 'button'); b.type = 'button'; b.dataset.k = k; b.onclick = () => { sfx('ui'); G.diffKey = k; G.diff = d; this.team(); }; return b; }));
     $('#golds').append(...ROSTER.map(d => { const b = el('gold', `<img alt="" src="${G.goldPortraits[d.id]}"><span>${d.short}</span><em></em>`, 'button'); b.type = 'button'; b.dataset.id = d.id; b.onclick = () => { if (bag.gold.includes(d.id)) { wearSkin(d.id); sfx('swap'); } else if (buySkin(d.id)) sfx('jackpot'); else return; this.skins(); G.layoutMenu(); }; return b; }));
     $('#odds').textContent = 'Chance de skin or par coffre : ' + Object.entries(LOOT).map(([k, l]) => `${DIFF[k].n} ${Math.round(l.gold * 100)} %`).join(', ') + '.';
+    $('#cells').append(...Array.from({ length: PASS }, (_, i) => { const n = i + 1, g = passGift(n); return el('cell' + (g > 1 ? ' last' : ''), `<b>${n}</b><svg viewBox="0 0 32 28" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9h8a9 9 0 0 1 9 9v13H3z" fill="#b32a26"/><path d="M3 11.5h26v3.5H3zM7 4.5h3.5V25H7zM21.500 4.500H25V25h-3.500z" fill="#ffc93c"/><path d="M13 10h6v7h-6z" fill="#ffc93c" stroke="#2a1218"/><path d="M3 12a9 9 0 0 1 9-9h8a9 9 0 0 1 9 9v13H3z" fill="none" stroke="#2a1218" stroke-width="2"/></svg>${g > 1 ? `<em>×${g}</em>` : ''}`, 'li'); }));
     // actions en combat
     $$('#acts button').forEach(b => { b.tabIndex = -1; b.addEventListener('pointerdown', e => { e.preventDefault(); b.classList.add('down'); const a = b.dataset.act; if (a === 'swap') G.swap(); else G.act(a); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, () => b.classList.remove('down')); b.addEventListener('contextmenu', e => e.preventDefault()); });
     this.stick();
@@ -42,12 +43,17 @@ export class UI {
     this.arrow = el('arrow'); $('#world').append(this.arrow);
   }
   mute() { $$('.mute').forEach(b => { b.classList.toggle('off', isMuted()); b.setAttribute('aria-label', isMuted() ? 'Activer le son' : 'Couper le son'); b.title = isMuted() ? 'Activer le son' : 'Couper le son'; }); }
-  show(id) { for (const s of ['menu', 'team', 'pause', 'end', 'hud', 'controls', 'chest', 'skins']) $('#' + s).hidden = s !== id; this.bank(); document.activeElement?.blur?.(); }
+  show(id) { for (const s of ['menu', 'team', 'pause', 'end', 'hud', 'controls', 'chest', 'skins', 'pass']) $('#' + s).hidden = s !== id; this.bank(); document.activeElement?.blur?.(); }
 
   // ---------- pièces, coffres et skins ----------
   bank() {
     const n = bag.chests.length; $$('.purse').forEach(e => { e.innerHTML = `<i class="coin"></i>${bag.coins.toLocaleString('fr-FR', bag.coins > 99999 && e.closest('.bank') ? { notation: 'compact' } : {})}<small>pièces</small>`; });
     $$('.wait').forEach(b => { b.hidden = !n; b.textContent = n > 1 ? `OUVRIR ${n} COFFRES` : 'OUVRIR 1 COFFRE'; });
+  }
+  pass() {
+    this.bank(); const n = bag.pass; $('#pass-n').textContent = n >= PASS ? 'Terminé !' : `${n} / ${PASS}`; $('#pass-bar i').style.transform = `scaleX(${n / PASS})`;
+    $$('.cell').forEach((c, i) => { const g = passGift(i + 1), s = i < n ? 'done' : i === n ? 'next' : ''; c.classList.toggle('done', i < n); c.classList.toggle('next', i === n); c.setAttribute('aria-label', `Case ${i + 1}, ${g} coffre${g > 1 ? 's' : ''}${s === 'done' ? ', gagnée' : s ? ', prochaine case' : ''}`); });
+    $('.cell.next')?.scrollIntoView({ block: 'nearest' });
   }
   skins() {
     this.bank(); $$('.gold').forEach(b => {
@@ -59,16 +65,16 @@ export class UI {
   chest() { this.show('chest'); $('#loot').innerHTML = ''; $('#chest nav').hidden = true; $('#chest').classList.remove('skin'); }
   loot(r) {
     const n = bag.chests.length, d = r.skin && byId[r.skin]; this.bank();
-    $('#loot').innerHTML = (d ? (r.skins?.length > 1 ? `<h2>${r.skins.length} SKINS OR !</h2><strong>${r.skins.map(i => byId[i].short).join(', ')}</strong>` : `<h2>SKIN OR !</h2><strong>${d.name}</strong>`) : '') + `<p class="won"><i class="coin"></i>+${r.coins.toLocaleString('fr-FR')} pièces</p><small>${r.n > 1 ? `${r.n} coffres ouverts. ` : ''}Tu as ${bag.coins.toLocaleString('fr-FR')} pièces${d ? (r.skins?.length > 1 ? '. Les skins sont déjà équipés.' : '. Le skin est déjà équipé.') : '.'}</small>`;
+    $('#loot').innerHTML = (d ? (r.skins?.length > 1 ? `<h2>${r.skins.length}&nbsp;SKINS OR&nbsp;!</h2><strong>${r.skins.map(i => byId[i].short).join(', ')}</strong>` : `<h2>SKIN OR&nbsp;!</h2><strong>${d.name}</strong>`) : '') + `<p class="won"><i class="coin"></i>+${r.coins.toLocaleString('fr-FR')} pièces</p><small>${r.n > 1 ? `${r.n} coffres ouverts. ` : ''}Tu as ${bag.coins.toLocaleString('fr-FR')} pièces${d ? (r.skins?.length > 1 ? '. Les skins sont déjà équipés.' : '. Le skin est déjà équipé.') : '.'}</small>`;
     $('#chest').classList.toggle('skin', !!d); $('#btn-next').hidden = !n; $('#btn-all').hidden = n < 2; $('#btn-all').textContent = `TOUT OUVRIR (${n})`; $('#btn-play').classList.toggle('big', !n); $('#chest nav').hidden = false;
   }
 
   // ---------- choix d'équipe ----------
-  openTeam() { this.sel = [...this.G.teamIds]; this.show('team'); this.info(this.sel[0]); this.team(); }
-  toggle(id) { const i = this.sel.indexOf(id); if (i >= 0) this.sel.splice(i, 1); else { if (this.sel.length >= 3) this.sel.shift(); this.sel.push(id); } this.info(id); this.team(); if (this.sel.length === 3) { this.G.teamIds = [...this.sel]; this.G.layoutMenu(); } }
+  openTeam(n = 3) { this.G.setSize(n); this.infoId = null; this.sel = [...this.G.teamIds]; this.show('team'); this.info(this.sel[0]); this.team(); }
+  toggle(id) { const N = this.G.size, i = this.sel.indexOf(id); if (N === 1) this.sel = [id]; else if (i >= 0) this.sel.splice(i, 1); else { if (this.sel.length >= 3) this.sel.shift(); this.sel.push(id); } this.info(id); this.team(); if (this.sel.length === N) { this.G.teamIds = [...this.sel]; this.G.layoutMenu(); } }
   team() {
-    const n = this.sel.length; $$('.pick').forEach(b => { b.querySelector('img').src = this.G.look(b.dataset.id); const i = this.sel.indexOf(b.dataset.id); b.classList.toggle('on', i >= 0); b.setAttribute('aria-pressed', i >= 0); b.querySelector('i').textContent = i >= 0 ? i + 1 : ''; });
-    $('#go').disabled = n !== 3; $('#hint').textContent = n === 3 ? 'Les trois autres seront tes adversaires.' : `Encore ${3 - n} combattant${3 - n > 1 ? 's' : ''} à choisir.`;
+    const n = this.sel.length, N = this.G.size; $('#team-h').textContent = N === 1 ? '1 contre 1 : choisis ton combattant' : 'Choisis tes 3 combattants'; $$('.pick').forEach(b => { b.querySelector('img').src = this.G.look(b.dataset.id); const i = this.sel.indexOf(b.dataset.id); b.classList.toggle('on', i >= 0); b.setAttribute('aria-pressed', i >= 0); b.querySelector('i').textContent = i < 0 ? '' : N === 1 ? '✓' : i + 1; });
+    $('#go').disabled = n !== N; $('#hint').textContent = n === N ? (N === 1 ? 'Ton adversaire est tiré au sort.' : 'Tes trois adversaires sont tirés au sort.') : `Encore ${N - n} combattant${N - n > 1 ? 's' : ''} à choisir.`;
     $$('#diff button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === this.G.diffKey));
   }
   info(id) {
@@ -79,7 +85,7 @@ export class UI {
 
   // ---------- HUD ----------
   startHud() {
-    const G = this.G; this.show('hud'); this.cards.clear(); this.heads.forEach(h => h.e.remove()); this.heads.clear(); $('#msg').innerHTML = ''; $('#cut').className = ''; $('#combo').className = '';
+    const G = this.G; this.show('hud'); $('#hud').classList.toggle('solo', G.size === 1); this.cards.clear(); this.heads.forEach(h => h.e.remove()); this.heads.clear(); $('#msg').innerHTML = ''; $('#cut').className = ''; $('#combo').className = '';
     for (const t of [0, 1]) { const box = $(t ? '#tb' : '#ta'); box.innerHTML = ''; for (const f of G.allies(t)) {
       const c = el('card', `<span class="face"><img alt="" src="${G.face(f)}"><em>KO</em></span><span class="nfo"><span class="nm">${f.def.short}</span><span class="hp"><i class="gh"></i><i class="v"></i></span><span class="en"><i></i></span></span>`, t ? 'div' : 'button'); if (!t) { c.type = 'button'; c.tabIndex = -1; c.setAttribute('aria-label', 'Contrôler ' + f.def.name); c.addEventListener('pointerdown', e => { e.preventDefault(); G.swap(f); }); }
       c.style.setProperty('--c', f.def.color); box.append(c); this.cards.set(f, { c, v: c.querySelector('.v'), gh: c.querySelector('.gh'), en: c.querySelector('.en i'), g: 1, hp: -1, e: -1 });
@@ -98,10 +104,10 @@ export class UI {
   deny(a) { const b = $(`#acts [data-act=${a}]`); b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); }
   float(f, t, cls) { const o = this.floats[this.fi]; this.fi = (this.fi + 1) % this.floats.length; o.t = 0; o.x = f.pos.x + (Math.random() - 0.5) * 0.9; o.y = f.pos.y + f.def.h * 0.85 * f.sMul; o.z = f.pos.z; o.e.textContent = t; o.e.className = 'float ' + cls; }
   pause(on) { $('#pause').hidden = !on; if (!on) { $('#controls').hidden = true; document.activeElement?.blur?.(); } }
-  end(win) {
+  end(win, gift) {
     const G = this.G, s = Math.round(G.fightTime), mvp = [...G.allies(0)].sort((a, b) => b.dealt - a.dealt)[0]; this.show('end'); $('#end').className = 'screen ' + (win ? 'win' : 'lose'); $('#end h2').textContent = win ? 'VICTOIRE' : 'DÉFAITE';
-    $('#btn-chest').hidden = !win; $('#btn-again').classList.toggle('big', !win);
-    $('#end p').textContent = win ? 'Adversaires au tapis : tu gagnes un coffre !' : 'Ton équipe est au tapis… mais personne ne reste par terre bien longtemps.';
+    const nb = bag.chests.length, solo = G.size === 1; $('#end').classList.toggle('loot', nb > 0); $('#btn-chest').hidden = !nb; $('#btn-chest').textContent = nb > 1 ? `OUVRIR ${nb} COFFRES` : 'OUVRIR LE COFFRE'; $('#btn-again').classList.toggle('big', !nb); $('#btn-team').textContent = solo ? 'CHANGER DE HÉROS' : "CHANGER D'ÉQUIPE";
+    $('#end p').textContent = (win ? 'Victoire : +1 coffre.' : solo ? 'Au tapis ! Tu te relèveras.' : 'Équipe au tapis ! Elle se relèvera.') + (gift?.level ? ` Pass, case ${gift.level} : +${gift.pass} coffre${gift.pass > 1 ? 's' : ''}.` : '');
     $('#stats').innerHTML = `<div><dt>Durée</dt><dd>${(s / 60) | 0}:${String(s % 60).padStart(2, '0')}</dd></div><div><dt>KO</dt><dd>${G.koCount[0]} – ${G.koCount[1]}</dd></div><div><dt>Meilleur combo</dt><dd>${G.combo.best}</dd></div><div class="mvp"><img alt="" src="${G.face(mvp)}"><span><dt>Plus gros cogneur</dt><dd>${mvp.def.short}</dd><small>${mvp.dealt} dégâts</small></span></div>`;
   }
 

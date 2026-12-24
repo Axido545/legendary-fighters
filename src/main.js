@@ -10,7 +10,7 @@ import { ROSTER, DEFAULT_TEAM, DIFF, ALLY } from './roster.js';
 import { sfx, initAudio } from './audio.js';
 import { gfx, rememberSlow } from './gfx.js';
 import { buildChest, coinGeo, toon } from './models.js';
-import { isGold, winChest, openChest, openAll } from './loot.js';
+import { isGold, finishMatch, openChest, openAll } from './loot.js';
 import { damp, dist2, clamp, rand, angDiff } from './util.js';
 
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* stockage indisponible */ } } };
@@ -24,7 +24,8 @@ class Game {
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 420);
     this.projs = []; this.effects = []; this.cine = null; this.hitstop = 0; this.slow = 0; this.phase = 'menu'; this.paused = false; this.time = 0; this.camMode = store.get('lf-cam', 0);
     this.diffKey = DIFF[store.get('lf-diff', 'normal')] ? store.get('lf-diff', 'normal') : 'normal'; this.diff = DIFF[this.diffKey];
-    const t = store.get('lf-team', DEFAULT_TEAM); this.teamIds = Array.isArray(t) && t.length === 3 && t.every(i => ROSTER.some(r => r.id === i)) ? t : [...DEFAULT_TEAM];
+    const ok = (t, n) => Array.isArray(t) && t.length === n && new Set(t).size === n && t.every(i => ROSTER.some(r => r.id === i)), t3 = store.get('lf-team', DEFAULT_TEAM), t1 = store.get('lf-solo', ['bebe']);
+    this.size = 3; this.foeIds = []; this.teams = { 3: ok(t3, 3) ? t3 : [...DEFAULT_TEAM], 1: ok(t1, 1) ? t1 : ['bebe'] }; // size : 3 contre 3 ou 1 contre 1
     this.arena = buildArena(this.scene); this.fx = new FX(this.scene);
     this.all = Object.fromEntries(ROSTER.map(d => [d.id, new Fighter(d, 0, this)])); this.fighters = Object.values(this.all);
     this.portraits = {}; this.goldPortraits = {}; this.makePortraits(); this.makeChest(); if (gfx.light) this.arena.bake(this.renderer);
@@ -43,7 +44,7 @@ class Game {
     R.setPixelRatio(1); R.setSize(256, 256, false);
     for (const f of this.fighters) {
       sc.background = new THREE.Color(f.def.bg); sc.add(f.root); f.reset(0, 0, 0.35); for (let i = 0; i < 30; i++) f.animate(0.05); f.expr = 'ready';
-      f.root.updateMatrixWorld(true); f.m.J.hd.getWorldPosition(v); const big = { ogre: 4.0, toaster: 3.5, maitre: 3.35, poulpe: 3.9, bebe: 3.8, mamie: 3.3 }[f.id], dy = { ogre: 0.42, poulpe: 0.52, bebe: 0.5, toaster: 0.42, maitre: 0.36, mamie: 0.5 }[f.id];
+      f.root.updateMatrixWorld(true); f.m.J.hd.getWorldPosition(v); const big = { ogre: 4.0, toaster: 3.5, maitre: 3.35, poulpe: 3.9, bebe: 3.8, mamie: 3.3, feu: 3.9, glace: 3.8, eclair: 3.9 }[f.id], dy = { ogre: 0.42, poulpe: 0.52, bebe: 0.5, toaster: 0.42, maitre: 0.36, mamie: 0.5, feu: 0.52, glace: 0.42, eclair: 0.46 }[f.id];
       cam.position.set(v.x + 0.5, v.y + dy + 0.15, v.z + big); cam.lookAt(v.x, v.y + dy, v.z); 
       for (const out of [this.goldPortraits, this.portraits]) { f.setGold(out === this.goldPortraits); if (f.gold) sc.background.set('#7a4a12'); else sc.background.set(f.def.bg); R.render(sc, cam); out[f.id] = R.domElement.toDataURL('image/jpeg', 0.88); }
       this.scene.add(f.root);
@@ -87,6 +88,16 @@ class Game {
     this.camera.aspect = w / h; this.camera.fov = w < h ? 52 : FOV; this.camera.updateProjectionMatrix(); this.ptScale = h * this.dpr / (2 * Math.tan(this.camera.fov * Math.PI / 360)); this.layoutMenu();
   }
 
+  // ---------- équipes ----------
+  get teamIds() { return this.teams[this.size]; }
+  set teamIds(v) { this.teams[this.size] = v; }
+  setSize(n) { if (this.size !== n) { this.size = n; this.foeIds = []; } this.layoutMenu(); }
+  drawFoes() { // tire les adversaires au sort, sauf s'ils sont déjà connus
+    if (this.foeIds.length === this.size && !this.foeIds.some(i => this.teamIds.includes(i))) return; const L = ROSTER.map(r => r.id).filter(i => !this.teamIds.includes(i));
+    for (let i = L.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [L[i], L[j]] = [L[j], L[i]]; } this.foeIds = L.slice(0, this.size);
+  }
+  lineUp() { this.drawFoes(); this.fighters = [...this.teamIds, ...this.foeIds].map(i => this.all[i]); for (const f of Object.values(this.all)) f.root.visible = f.shadow.visible = this.fighters.includes(f); }
+
   // ---------- accès ----------
   foes(f) { return this.fighters.filter(o => o.team !== f.team && o.alive); }
   allies(t) { return this.fighters.filter(o => o.team === t); }
@@ -98,24 +109,24 @@ class Game {
 
   // ---------- menu ----------
   toMenu() {
-    this.hideChest();    this.clearFight(); this.phase = 'menu'; this.paused = false; this.fighters = Object.values(this.all); this.player = null; this.layoutMenu(); this.camSnap = true; this.ui.show('menu');
+    this.hideChest();    this.clearFight(); this.phase = 'menu'; this.paused = false; this.size = 3; this.foeIds = []; this.player = null; this.layoutMenu(); this.camSnap = true; this.ui.show('menu');
   }
   hideChest() { this.chest.root.visible = false; this.chest.coins.forEach(m => { m.visible = false; }); this.hero = null; }
   layoutMenu() {
-    if (this.phase !== 'menu') return; const mine = this.teamIds.map(i => this.all[i]), rest = Object.values(this.all).filter(f => !mine.includes(f)), narrow = this.w < this.h;
-    const sp = narrow ? 1.35 : 1.9; [mine[1], mine[0], mine[2]].forEach((f, i) => { f.team = 0; f.reset([0, -1, 1][i] * sp, [2.6, 1.6, 1.7][i], [0, 0.25, -0.25][i]); });
+    if (this.phase !== 'menu') return; this.lineUp(); const mine = this.fighters.slice(0, this.size), rest = this.fighters.slice(this.size), narrow = this.w < this.h;
+    const sp = narrow ? 1.35 : 1.9; (this.size === 1 ? mine : [mine[1], mine[0], mine[2]]).forEach((f, i) => { f.team = 0; f.reset([0, -1, 1][i] * sp, [2.6, 1.6, 1.7][i], [0, 0.25, -0.25][i]); });
     rest.forEach((f, i) => { f.team = 1; f.reset([-0.5, -1, 1][i] * (narrow ? 1.75 : [2.1, 3.1, 3.0][i]), narrow ? -1.6 : [-1.1, 0.1, -0.2][i], [0, 0.18, -0.18][i]); });
-    for (const f of Object.values(this.all)) { f.setGold(f.team === 0 && isGold(f.id)); f.root.visible = f.shadow.visible = true; for (let i = 0; i < 8; i++) f.animate(0.1); }
+    for (const f of this.fighters) { f.setGold(f.team === 0 && isGold(f.id)); for (let i = 0; i < 8; i++) f.animate(0.1); }
     this.tauntT = 1.5;
   }
   clearFight() { this.effects.forEach(e => e.dispose()); this.effects = []; this.projs.forEach(p => this.scene.remove(p.m)); this.projs = []; this.cine = null; this.hitstop = this.slow = 0; for (const f of Object.values(this.all)) { f.glowC = null; f.sMul = f.sTo = 1; } this.input.keys.clear(); this.input.jx = this.input.jy = 0; }
 
   // ---------- match ----------
   startMatch() {
-    this.hideChest(); this.clearFight(); store.set('lf-team', this.teamIds); store.set('lf-diff', this.diffKey); this.diff = DIFF[this.diffKey];
-    const A = this.teamIds.map(i => this.all[i]), B = Object.values(this.all).filter(f => !A.includes(f)); this.fighters = [...A, ...B];
+    this.hideChest(); this.clearFight(); store.set('lf-team', this.teams[3]); store.set('lf-solo', this.teams[1]); store.set('lf-diff', this.diffKey); this.diff = DIFF[this.diffKey];
+    if (this.phase === 'chest') this.foeIds = []; this.lineUp(); const N = this.size, A = this.fighters.slice(0, N);
     const z = [0, -3.2, 3.2];
-    this.fighters.forEach((f, i) => { f.team = i < 3 ? 0 : 1; f.setGold(i < 3 && isGold(f.id)); f.reset((i < 3 ? -1 : 1) * (i % 3 ? 5.6 : 4.6), z[i % 3], i < 3 ? Math.PI / 2 : -Math.PI / 2); f.ai = new AI(f, this, i < 3 ? ALLY : this.diff); });
+    this.fighters.forEach((f, i) => { const me = i < N; f.team = me ? 0 : 1; f.setGold(me && isGold(f.id)); f.reset((me ? -1 : 1) * (i % N ? 5.6 : 4.6), z[i % N], me ? Math.PI / 2 : -Math.PI / 2); f.ai = new AI(f, this, me ? ALLY : this.diff); });
     this.player = A[0]; this.phase = 'intro'; this.phT = 0; this.paused = false; this.fightTime = 0; this.combo = { n: 0, t: 0, dmg: 0, best: 0 }; this.koCount = [0, 0]; this.swapT = 0; this.camSnap = true; this.ui.startHud(); initAudio();
     this.fighters.forEach((f, i) => { f.setState('taunt', 1.6 + (i % 3) * 0.15); });
   }
@@ -193,10 +204,13 @@ class Game {
   logic(dt) {
     this.phT = (this.phT || 0) + dt;
     if (Math.random() < 0.1) for (const f of this.fighters) if (f.gold && f.root.visible) this.fx.spark(f.center(), ['#fff6c0'], 1, { v: 0.5, r: f.r * 1.6, life: 0.7, s: 0.32 });
+    for (const f of this.fighters) if (f.root.visible && !f.gold && Math.random() < 0.12) { // petites particules des éléments
+      if (f.id === 'feu') { const c = f.center(); c.y += f.def.h * 0.5; this.fx.spark(c, ['#ff7a1e', '#ffc23e'], 1, { v: 1, up: 1.6, r: 0.3, life: 0.5, s: 0.32 }); } else if (f.id === 'glace') this.fx.spark(f.center(), '#dff7ff', 1, { v: 0.4, up: -0.6, r: 0.8, life: 0.8, s: 0.2 }); else if (f.id === 'eclair') this.fx.spark(f.center(), ['#ffe23e', '#a88cff'], 1, { v: 3, r: 0.6, life: 0.16, s: 0.26 });
+    }
     if (this.phase === 'chest') { this.chestStep(dt); return; }
-    if (this.phase === 'menu') { for (const f of this.fighters) { f.t += dt; f.st += dt; f.animate(dt); } if ((this.tauntT -= dt) < 0) { this.tauntT = rand(1.4, 2.6); const f = this.fighters[(Math.random() * 6) | 0]; f.expr = 'happy'; f.setState('taunt', 1.5); setTimeout(() => { if (this.phase === 'menu') f.expr = 'ready'; }, 1500); } return; }
+    if (this.phase === 'menu') { for (const f of this.fighters) { f.t += dt; f.st += dt; f.animate(dt); } if ((this.tauntT -= dt) < 0) { this.tauntT = rand(1.4, 2.6); const f = this.fighters[(Math.random() * this.fighters.length) | 0]; f.expr = 'happy'; f.setState('taunt', 1.5); setTimeout(() => { if (this.phase === 'menu') f.expr = 'ready'; }, 1500); } return; }
     if (this.phase === 'intro' && this.phT > 3.1) { this.phase = 'fight'; this.ui.fight(); sfx('gong'); this.fx.ring({ x: 0, y: 0, z: 0 }, '#ffe26a', 13, 0.8); this.camSnap = false; for (const f of this.fighters) if (f.state === 'taunt') f.setState('free'); }
-    if (this.phase === 'ending') { for (const f of this.fighters) if (f.team === this.winner && f.alive && f.state === 'free' && this.phT > 0.9) f.setState('win'); if (this.phT > 3.6) { this.phase = 'end'; if (this.winner === 0) winChest(this.diffKey); this.ui.end(this.winner === 0); sfx(this.winner === 0 ? 'win' : 'lose'); } }
+    if (this.phase === 'ending') { for (const f of this.fighters) if (f.team === this.winner && f.alive && f.state === 'free' && this.phT > 0.9) f.setState('win'); if (this.phT > 3.6) { this.phase = 'end'; this.ui.end(this.winner === 0, finishMatch(this.winner === 0, this.diffKey)); sfx(this.winner === 0 ? 'win' : 'lose'); } }
     if (this.phase === 'end') { for (const f of this.fighters) if (f.team === this.winner && f.alive && f.state === 'free') f.setState('win'); if (Math.random() < 0.09) { const c = new THREE.Vector3(rand(-9, 9), rand(6, 11), rand(-13, -5)); this.fx.spark(c, [['#ff5a3a', '#ffd23e'], ['#5fe0ff', '#ffffff'], ['#ff7eb0', '#ffe26a'], ['#7dff9a', '#ffffff']][(Math.random() * 4) | 0], 34, { v: 7, g: 4, life: 1.1, s: 0.42, drag: 1.4 }); } }
     this.step(dt);
   }

@@ -548,7 +548,89 @@ function buildToaster(mat) {
   finalize(m.root, mat); return m;
 }
 
-export const BUILD = { maitre: buildMaitre, bebe: buildBebe, mamie: buildMamie, ogre: buildOgre, poulpe: buildOcto, toaster: buildToaster };
+// ---------- les trois éléments ----------
+const gspike = (b, color, p, dir, len, r, seg = 6) => { const g = cone(r, len, seg); g.translate(0, len / 2, 0); glow(b, g, color, p, new THREE.Quaternion().setFromUnitVectors(_up, new THREE.Vector3(...dir).normalize())); };
+const gem = r => new THREE.IcosahedronGeometry(r, 0);
+function boltGeo(k = 1, d = 0.09) { // éclair en zigzag
+  const s = new THREE.Shape(); [[0.02, 0.5], [-0.2, -0.04], [-0.02, -0.02], [-0.12, -0.5], [0.2, 0.12], [0.04, 0.1], [0.2, 0.5]].forEach(([x, y], i) => i ? s.lineTo(x * k, y * k) : s.moveTo(x * k, y * k));
+  const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }); g.translate(0, 0, -d / 2); g.clearGroups(); return g;
+}
+
+// 7. FEU
+function buildFeu(mat) {
+  const m = makeRig({ leg: 0.62, foot: 0.09, torso: 0.62, sw: 0.31, sy: 0.48, hw: 0.15, arm: 0.64, c: 0.86 }), J = m.J, coal = '#3b2229', coal2 = '#54303a', lava = '#ff7a1e', hot = '#ffd23e', skin = '#ff9238';
+  part(J.tor, lathe([[0, -0.08], [0.24, -0.06], [0.29, 0.14], [0.36, 0.36], [0.31, 0.5], [0.15, 0.6], [0, 0.63]]), coal);
+  for (const [x, y, r] of [[0.1, 0.36, 0.5], [-0.12, 0.3, -0.6], [0.02, 0.16, 0.1], [-0.02, 0.44, 1.4]]) glow(J.tor, box(0.035, 0.19, 0.03, 0.01), lava, [x, y, 0.315 + (y - 0.3) * 0.08], [0, x, r]);
+  part(J.tor, tor(0.27, 0.05), '#c8302b', [0, -0.02, 0], [Math.PI / 2, 0, 0]); glow(J.tor, gem(0.075), hot, [0, -0.02, 0.31]);
+  part(J.hips, lathe([[0.25, 0.04], [0.3, -0.12], [0.32, -0.24], [0.2, 0]]), '#c8302b');
+  for (const s of [1, -1]) { const r = bone(J.hips, [s * 0.1, -0.02, 0.27]); part(r, box(0.12, 0.34, 0.03, 0.015), '#8f1f1a', [0, -0.18, 0.03]); dang(m, r, 0.12, 0.5); }
+  for (const k of ['L', 'R']) {
+    const s = k === 'L' ? 1 : -1; limb(J['l' + k], 0.31, 0.135, 0.12, coal2); limb(J['k' + k], 0.31, 0.12, 0.1, coal);
+    glow(J['k' + k], tor(0.115, 0.022), lava, [0, -0.2, 0], [Math.PI / 2, 0, 0]); part(J['f' + k], box(0.18, 0.13, 0.32, 0.055), coal, [0, -0.02, 0.07]); glow(J['f' + k], box(0.19, 0.03, 0.33, 0.01), lava, [0, -0.07, 0.07]);
+    part(J['a' + k], sph(0.17, 12, 9), coal2, [s * 0.02, 0.02, 0]); limb(J['a' + k], 0.32, 0.12, 0.105, skin); limb(J['e' + k], 0.26, 0.105, 0.11, coal);
+    glow(J['e' + k], tor(0.118, 0.022), hot, [0, -0.1, 0], [Math.PI / 2, 0, 0]); part(J['h' + k], sph(0.145, 12, 9), coal, [0, -0.02, 0]);
+    for (let i = 0; i < 5; i++) { const a = i / 5 * 6.28; gspike(J['h' + k], i % 2 ? lava : hot, [Math.cos(a) * 0.09, 0.02, Math.sin(a) * 0.09], [Math.cos(a) * 0.7, 1, Math.sin(a) * 0.7], 0.24, 0.07); }
+  }
+  const cy = 0.38; part(J.hd, cyl(0.1, 0.12, 0.2), '#e06a1e'); part(J.hd, sph(0.4, 22, 16), skin, [0, cy, 0], [0, 0, 0], [1, 1, 0.96]);
+  for (const s of [1, -1]) { part(J.hd, sph(0.09, 10, 8), '#ff6a2a', [s * 0.25, cy - 0.1, 0.27], [0, 0, 0], [1, 0.7, 0.6]); part(J.hd, cone(0.1, 0.26, 7), skin, [s * 0.44, cy + 0.03, -0.02], [0, 0, s * -1.1]); }
+  face(m, { cy, rx: 0.4, ry: 0.4, rz: 0.385, ex: 0.15, ey: 0.03, er: 0.095, my: -0.2, mw: 0.1, pr: 0.52, pupil: '#8f1200', brow: '#7a1a0c', browT: 0.05, browA: 0.6, browY: 1.4, lip: '#a8320f' });
+  const H = m.extras.hair = bone(J.hd, [0, cy + 0.1, -0.03]);
+  part(H, new THREE.SphereGeometry(0.42, 20, 9, 0, Math.PI * 2, 0, 1.2), '#e8330f', [0, 0, -0.03], [-0.25, 0, 0]);
+  for (const [p, d, l, r] of [[[0, 0.3, 0], [0.05, 1, -0.1], 0.86, 0.23], [[0.2, 0.26, 0], [0.45, 1, 0], 0.64, 0.19], [[-0.2, 0.26, 0], [-0.5, 1, 0], 0.6, 0.19], [[0.33, 0.08, -0.05], [0.9, 0.75, -0.1], 0.46, 0.16], [[-0.33, 0.08, -0.05], [-0.9, 0.7, -0.1], 0.46, 0.16], [[0, 0.16, -0.28], [0, 0.8, -1], 0.6, 0.22], [[0.15, -0.05, -0.32], [0.4, 0.3, -1], 0.42, 0.17], [[-0.15, -0.05, -0.32], [-0.4, 0.3, -1], 0.42, 0.17]]) spike(H, '#f0410f', p, d, l, r);
+  for (const [p, d, l, r] of [[[0, 0.26, 0.2], [0.1, 1, 0.15], 0.56, 0.15], [[0.16, 0.22, 0.2], [0.4, 1, 0.2], 0.4, 0.12], [[-0.16, 0.22, 0.2], [-0.45, 1, 0.2], 0.38, 0.12]]) gspike(H, '#ff9a1e', p, d, l, r);
+  gspike(H, '#ffe46a', [0, 0.24, 0.29], [0.05, 1, 0.12], 0.34, 0.1); gspike(H, '#ffe46a', [0.11, 0.2, 0.29], [0.4, 1, 0.12], 0.24, 0.08);
+  finalize(m.root, mat); return m;
+}
+
+// 8. GLACE
+function buildGlace(mat) {
+  const m = makeRig({ leg: 0.52, foot: 0.11, torso: 0.72, sw: 0.47, sy: 0.54, hw: 0.21, arm: 0.76, c: 0.88 }), J = m.J, ice = '#8fdcff', deep = '#3f9be0', pale = '#dff7ff', navy = '#27408f';
+  part(J.tor, gem(0.52), ice, [0, 0.36, 0], [0.2, 0.3, 0], [1.08, 0.92, 0.86]); part(J.tor, gem(0.34), deep, [0, 0.08, 0.02], [0, 0.6, 0], [1.1, 0.7, 0.95]);
+  part(J.tor, gem(0.2), pale, [0.13, 0.42, 0.36], [0.4, 0, 0.4], [1, 1, 0.5]); glow(J.tor, new THREE.OctahedronGeometry(0.1), '#ffffff', [-0.1, 0.34, 0.45], [0, 0, 0], [0.8, 1.3, 0.5]);
+  part(J.hips, gem(0.32), deep, [0, -0.04, 0], [0.5, 0, 0], [1.15, 0.7, 0.95]);
+  part(J.tor, tor(0.24, 0.085), navy, [0, 0.7, 0.02], [Math.PI / 2, 0, 0], [1.1, 1, 1]);
+  for (const s of [0, 1]) { const r = bone(J.tor, [0.2 + s * 0.09, 0.66, -0.2]); part(r, box(0.13, 0.5 - s * 0.1, 0.04, 0.02), navy, [0, -0.24, -0.02]); part(r, box(0.135, 0.06, 0.045, 0.01), pale, [0, -0.4 + s * 0.08, -0.02]); dang(m, r, 0.18, 0.7); }
+  for (const k of ['L', 'R']) {
+    const s = k === 'L' ? 1 : -1; limb(J['l' + k], 0.26, 0.17, 0.15, deep); part(J['k' + k], gem(0.21), ice, [0, -0.12, 0], [0.3, 0.4, 0], [1, 1.2, 1]); part(J['f' + k], gem(0.2), pale, [0, 0.0, 0.07], [0, 0.4, 0], [1, 0.62, 1.35]);
+    part(J['a' + k], gem(0.27), pale, [s * 0.05, 0.03, 0], [0.3, 0, s * 0.4]); limb(J['a' + k], 0.36, 0.14, 0.12, deep);
+    for (const [d, l] of [[[s * 0.5, 1, 0], 0.42], [[s * 1, 0.55, -0.2], 0.34], [[s * 0.1, 1, -0.4], 0.3]]) spike(J['a' + k], ice, [s * 0.08, 0.12, -0.02], d, l, 0.1, 5);
+    part(J['e' + k], gem(0.22), ice, [0, -0.2, 0], [0.2, 0.5, 0], [0.95, 1.25, 0.95]); part(J['h' + k], gem(0.2), pale, [0, -0.02, 0], [0.4, 0.2, 0]);
+  }
+  const cy = 0.4; part(J.hd, sph(0.4, 20, 14), '#c4efff', [0, cy, 0], [0, 0, 0], [1.04, 0.98, 0.95]);
+  for (const s of [1, -1]) { part(J.hd, sph(0.08, 10, 8), '#8fc4ff', [s * 0.26, cy - 0.1, 0.27], [0, 0, 0], [1, 0.7, 0.6]); spike(J.hd, ice, [s * 0.38, cy, -0.02], [s, 0.35, -0.2], 0.26, 0.1, 5); }
+  part(J.hd, gem(0.07), deep, [0, cy - 0.05, 0.4]);
+  face(m, { cy, rx: 0.41, ry: 0.39, rz: 0.38, ex: 0.155, ey: 0.05, er: 0.085, my: -0.18, mw: 0.095, pr: 0.52, pupil: '#0f3f9a', brow: '#ffffff', browT: 0.055, browA: 0.5, browY: 1.5, lip: '#4a86c8' });
+  for (let i = -3; i <= 3; i++) spike(J.hd, i % 2 ? ice : pale, [i * 0.085, cy - 0.29 + Math.abs(i) * 0.035, 0.25 - Math.abs(i) * 0.035], [i * 0.06, -1, 0.12], 0.36 - Math.abs(i) * 0.05, 0.065, 5);
+  for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28, f = Math.cos(a); spike(J.hd, i % 2 ? pale : ice, [Math.sin(a) * 0.27, cy + 0.25, f * 0.25], [Math.sin(a) * 0.45, 1, f * 0.4], i % 2 ? 0.3 : 0.48, 0.1, 5); }
+  part(J.hd, tor(0.32, 0.05), navy, [0, cy + 0.24, 0], [Math.PI / 2, 0, 0]);
+  finalize(m.root, mat); return m;
+}
+
+// 9. ÉCLAIR
+function buildEclair(mat) {
+  const m = makeRig({ leg: 0.76, foot: 0.08, torso: 0.6, sw: 0.27, sy: 0.49, hw: 0.13, arm: 0.68, c: 0.98 }), J = m.J, suit = '#4a35a8', suit2 = '#32227a', yel = '#ffd91e', skin = '#ffd9ae', white = '#fffbe6';
+  part(J.tor, lathe([[0, -0.08], [0.2, -0.06], [0.22, 0.12], [0.3, 0.36], [0.27, 0.48], [0.13, 0.58], [0, 0.61]]), suit);
+  part(J.tor, cyl(0.15, 0.15, 0.03, 16), white, [0, 0.33, 0.275], [Math.PI / 2 - 0.12, 0, 0]); glow(J.tor, boltGeo(0.27, 0.03), '#ffc400', [0, 0.33, 0.305], [-0.12, 0, 0]);
+  part(J.tor, tor(0.21, 0.045), yel, [0, -0.02, 0], [Math.PI / 2, 0, 0]); part(J.hips, sph(0.21, 14, 10), suit2, [0, -0.03, 0], [0, 0, 0], [1.05, 0.75, 0.95]);
+  part(J.tor, tor(0.15, 0.06), yel, [0, 0.58, 0], [Math.PI / 2, 0, 0]);
+  for (const s of [1, -1]) { let b = bone(J.tor, [s * 0.07, 0.56, -0.15]); part(b, box(0.11, 0.34, 0.035, 0.015), yel, [0, -0.16, 0]); dang(m, b, 0.2, 0.9); b = bone(b, [0, -0.31, 0]); part(b, box(0.1, 0.32, 0.03, 0.012), '#ffb300', [0, -0.15, 0]); dang(m, b, 0.28, 0.9); }
+  for (const k of ['L', 'R']) {
+    const s = k === 'L' ? 1 : -1; limb(J['l' + k], 0.38, 0.115, 0.095, suit); limb(J['k' + k], 0.38, 0.095, 0.085, suit2); part(J['k' + k], cyl(0.13, 0.1, 0.2), yel, [0, -0.27, 0]);
+    part(J['f' + k], box(0.16, 0.12, 0.33, 0.05), yel, [0, -0.015, 0.08]); part(J['f' + k], box(0.17, 0.035, 0.34, 0.012), white, [0, -0.065, 0.08]);
+    part(J['a' + k], sph(0.135, 12, 9), yel, [s * 0.02, 0.02, 0]); limb(J['a' + k], 0.34, 0.095, 0.085, suit); limb(J['e' + k], 0.28, 0.085, 0.085, suit2); part(J['e' + k], cyl(0.095, 0.13, 0.17), yel, [0, -0.2, 0]); part(J['h' + k], sph(0.115, 12, 9), white, [0, -0.02, 0]);
+    part(J['k' + k], boltGeo(0.24, 0.04), yel, [s * 0.1, -0.05, 0], [0, s * Math.PI / 2, 0]);
+  }
+  const cy = 0.37; part(J.hd, cyl(0.085, 0.1, 0.18), skin); part(J.hd, sph(0.385, 22, 16), skin, [0, cy, 0], [0, 0, 0], [1, 1.02, 0.95]);
+  part(J.hd, new THREE.SphereGeometry(0.405, 22, 12, 0, Math.PI * 2, 0, 1.45), suit, [0, cy + 0.01, -0.015], [-0.42, 0, 0], [1, 1.02, 0.97]);
+  for (const s of [1, -1]) { part(J.hd, cyl(0.11, 0.11, 0.08, 14), yel, [s * 0.385, cy, -0.02], [0, 0, Math.PI / 2]); part(J.hd, boltGeo(0.72, 0.09), yel, [s * 0.5, cy + 0.36, -0.06], [0, s > 0 ? 0 : Math.PI, s * -0.35]); }
+  part(J.hd, sph(0.045, 8, 6), '#f0b080', [0, cy - 0.07, 0.38]);
+  face(m, { cy, rx: 0.385, ry: 0.39, rz: 0.37, ex: 0.145, ey: 0.02, er: 0.1, my: -0.2, mw: 0.095, pr: 0.46, pupil: '#3a1fa0', brow: '#e0a000', browT: 0.045, browA: 0.55, browY: 1.35, lip: '#c97a5e' });
+  const H = m.extras.hair = bone(J.hd, [0, cy + 0.34, 0.05]); for (const [x, z, l] of [[0, 0.06, 0.4], [0.02, -0.12, 0.46], [0, -0.28, 0.36]]) spike(H, yel, [x, -z * z * 0.8, z], [0, 1, z < -0.2 ? -0.9 : -0.25], l, 0.12, 4);
+  finalize(m.root, mat); return m;
+}
+export const crystalGeo = () => new THREE.OctahedronGeometry(1, 0);
+
+export const BUILD = { maitre: buildMaitre, bebe: buildBebe, mamie: buildMamie, ogre: buildOgre, poulpe: buildOcto, toaster: buildToaster, feu: buildFeu, glace: buildGlace, eclair: buildEclair };
 
 // skin or : remplace les couleurs du corps par un dégradé doré (yeux, sourcils et bouche gardent les leurs)
 const GOLD = ['#6e3300', '#c9780a', '#ffc22e', '#fff0a0'].map(c => new THREE.Color(c));

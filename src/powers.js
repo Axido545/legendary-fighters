@@ -1,6 +1,6 @@
 // Projectiles et super attaques.
 import * as THREE from 'three';
-import { propSlipper, propToast, buildDragon, toon } from './models.js';
+import { propSlipper, propToast, buildDragon, toon, crystalGeo } from './models.js';
 import { rand, clamp, angDiff, dist2, pick, lerp } from './util.js';
 import { ARENA_R } from './arena.js';
 import { sfx } from './audio.js';
@@ -9,6 +9,16 @@ import { gfx } from './gfx.js';
 let P = null; // modèles partagés, créés une seule fois
 const props = () => P ||= { mat: toon(), slipper: propSlipper(toon(), 1.5), toast: propToast(toon(), 1.25), orb: new THREE.SphereGeometry(1, 18, 14) };
 const add = (c, a = 0.9) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: a, blending: THREE.AdditiveBlending, depthWrite: false });
+
+const iceMat = a => new THREE.MeshBasicMaterial({ color: '#a8ecff', transparent: a < 1, opacity: a, depthWrite: a === 1 });
+// éclair tombé du ciel : segments en zigzag, visibles un court instant
+let segG; const _y = new THREE.Vector3(0, 1, 0);
+function bolt(G, p, w = 1) {
+  segG ||= new THREE.CylinderGeometry(1, 1, 1, 5, 1, true); const g = new THREE.Group(), N = 7, H = 11; let a = new THREE.Vector3(p.x, 0, p.z);
+  for (let i = 1; i <= N; i++) { const b = new THREE.Vector3(p.x + (i < N ? rand(-0.75, 0.75) : 0), i / N * H, p.z + rand(-0.4, 0.4)), d = b.clone().sub(a), m = new THREE.Mesh(segG, new THREE.MeshBasicMaterial({ color: i % 2 ? '#fffbd0' : '#ffe23e' })); m.position.copy(a).add(b).multiplyScalar(0.5); m.scale.set(0.09 * w, d.length() * 1.04, 0.09 * w); m.quaternion.setFromUnitVectors(_y, d.normalize()); g.add(m); a = b; }
+  G.scene.add(g); G.fx.live.push({ m: g, t: 0, life: 0.26, own: true, f: u => { g.visible = u < 0.4 || u > 0.55; } });
+  const c = { x: p.x, y: 0.5, z: p.z }; G.fx.column(p, '#8a5cff', 0.42 * w, 11, 0.24, '#fff6b0'); G.fx.ring(c, '#ffe23e', 2.2 * w, 0.35); G.fx.spark(c, ['#fff6b0', '#ffe23e', '#a88cff'], 16, { v: 9, life: 0.4, s: 0.34, up: 0.6 }); G.fx.light(c, '#fff0a0', 90, 0.25); sfx('zap');
+}
 
 // ---------- projectiles ----------
 export function launch(G, f, kind) {
@@ -20,6 +30,16 @@ export function launch(G, f, kind) {
     const m = new THREE.Group(); m.add(new THREE.Mesh(p.orb, new THREE.MeshBasicMaterial({ color: '#ffffff' })), new THREE.Mesh(p.orb, add('#2fd8ff', 0.7)), new THREE.Mesh(p.orb, add('#2f8dff', 0.4)));
     m.children[0].scale.setScalar(0.24); m.children[1].scale.setScalar(0.42); m.children[2].scale.setScalar(0.62); m.position.copy(at); sfx('shoot'); G.fx.ring(at, '#6ff3ff', 1.4, 0.3, { flat: false, quat: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, f.yaw, 0)) });
     mk({ v: dir.multiplyScalar(13), r: 0.5, life: 1.8, step(o, dt) { steer(o, 1.5, dt); const s = 1 + Math.sin(o.t * 40) * 0.12; m.scale.setScalar(s); G.fx.spark(o.p, ['#6ff3ff', '#ffffff', '#3b9bff'], 2, { v: 1.2, life: 0.35, s: 0.4, r: 0.2 }); }, hit: { dmg: 46, kb: 9, up: 4.5, heavy: true }, end: o => { G.fx.explosion(o.p, '#3fd0ff', 1.5); sfx('boom'); } }, m);
+  } else if (kind === 'fire') {
+    const m = new THREE.Group(); for (const [c, s, a] of [['#fff3b0', 0.26, 1], ['#ff9a1e', 0.42, 0.75], ['#ff3a0e', 0.62, 0.5]]) { const b = new THREE.Mesh(p.orb, a === 1 ? new THREE.MeshBasicMaterial({ color: c }) : new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: a, depthWrite: false })); b.scale.setScalar(s); m.add(b); } m.position.copy(at); sfx('shoot');
+    mk({ v: dir.multiplyScalar(12.5), r: 0.5, life: 1.8, step(o, dt) { steer(o, 1.6, dt); m.scale.setScalar(1 + Math.sin(o.t * 45) * 0.14); G.fx.spark(o.p, ['#ff5a1a', '#ffc23e', '#ff8a2a'], 3, { v: 1.4, up: 1, life: 0.4, s: 0.45, r: 0.25 }); }, hit: { dmg: 30, kb: 7, up: 4.5, heavy: true }, end: o => { G.fx.explosion(o.p, '#ff6a1a', 1.9, true); sfx('boom'); area(G, f, o.p, 1.7, { dmg: 17, kb: 6, up: 5, superHit: false }); } }, m);
+  } else if (kind === 'ice') {
+    sfx('shatter'); p.crystal ||= crystalGeo(); p.ice ||= iceMat(1);
+    for (const s of [-1, 0, 1]) { const m = new THREE.Mesh(p.crystal, p.ice), a = f.yaw + s * 0.2; m.scale.set(0.17, 0.17, 0.55); m.position.copy(at); m.rotation.y = a;
+      mk({ v: new THREE.Vector3(Math.sin(a) * 14.5, 0, Math.cos(a) * 14.5), r: 0.42, life: 1.1, step(o, dt) { steer(o, 0.9, dt); m.rotation.y = Math.atan2(o.v.x, o.v.z); G.fx.spark(o.p, ['#dff7ff', '#7fdcff'], 1, { v: 0.6, life: 0.35, s: 0.3 }); }, hit: { dmg: 18, kb: 3, up: 0, stun: 0.45, heavy: true, freeze: 2.4 }, end: o => { G.fx.spark(o.p, ['#ffffff', '#a8ecff', '#5fc0ff'], 12, { v: 6, life: 0.5, s: 0.26, g: 10 }); sfx('shatter'); } }, m); }
+  } else if (kind === 'zap') {
+    const q = foe?.alive ? foe.pos.clone().addScaledVector(foe.vel, 0.12) : f.pos.clone().addScaledVector(dir, 4); q.y = 0.1; let t = 0; G.fx.ring(q, '#ffe23e', 1.3, 0.34, { r0: 1.25 });
+    G.effects.push({ owner: f, update(dt) { t += dt; if (t < 0.3) return false; bolt(G, q); area(G, f, q, 1.15, { dmg: 40, kb: 2, up: 0, stun: 0.95, superHit: false }); return true; }, dispose() {} });
   } else if (kind === 'slipper') {
     const m = p.slipper.clone(); m.position.copy(at); sfx('swing');
     mk({ v: dir.multiplyScalar(13.5), r: 0.5, life: 2.2, pierce: true, step(o, dt) { m.rotation.y += dt * 22; m.rotation.z = 0.4; if (o.t < 0.62) steer(o, 1.6, dt); else { if (!o.back) { o.back = true; o.hits.clear(); sfx('swing'); } const a = Math.atan2(f.pos.x - o.p.x, f.pos.z - o.p.z), s = 15; o.v.x += (Math.sin(a) * s - o.v.x) * Math.min(1, dt * 6); o.v.z += (Math.cos(a) * s - o.v.z) * Math.min(1, dt * 6); if (o.t > 0.9 && dist2(o.p, f.pos) < 0.9) o.dead = true; } G.fx.spark(o.p, '#ff8fc0', 1, { v: 0.6, life: 0.3, s: 0.35 }); }, hit: { dmg: 27, kb: 5, up: 0, stun: 0.5, slap: true, heavy: true } }, m);
@@ -43,7 +63,7 @@ export function updateProjs(G, dt) {
     for (const e of G.foes(o.owner)) {
       if (o.hits.has(e) || !e.touches({ x: o.p.x, y: o.p.y, z: o.p.z, r: o.r })) continue;
       const res = e.hurt(o.owner, o.hit, o.p.x - o.v.x * 0.1, o.p.z - o.v.z * 0.1); if (res) o.hits.add(e);
-      if (res === 'hit') { G.impact(o.owner, e, o.hit, o.p); if (o.hit.ink) e.inked = o.hit.ink; if (!o.pierce) { o.dead = true; break; } }
+      if (res === 'hit') { G.impact(o.owner, e, o.hit, o.p); if (o.hit.ink) e.inked = o.hit.ink; if (o.hit.freeze) e.frozen = o.hit.freeze; if (!o.pierce) { o.dead = true; break; } }
     }
     if (o.t > o.life || Math.hypot(o.p.x, o.p.z) > ARENA_R + 2.5) o.dead = true;
     if (o.dead) o.end?.(o);
@@ -141,6 +161,49 @@ export const SUPERS = {
         } else if (!fin) { fin = true; for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28; G.fx.column({ x: c.x + Math.cos(a) * 2.2, z: c.z + Math.sin(a) * 2.2 }, '#7b3fd0', 0.55, 6.5, 0.6, '#e2c6ff'); } G.fx.explosion(c.clone().setY(1), '#9a5cff', 3.2, true); G.fx.spark(c.clone().setY(1), ['#4a1f86', '#2a1050', '#7b3fd0'], 40, { v: 11, g: 14, life: 0.9, s: 0.4, solid: true }); sfx('boom'); area(G, f, c, 4.2, { dmg: 58, kb: 8, up: 9 }); }
         return t > 2.7;
       }, dispose() { discs.forEach(m => { G.scene.remove(m); m.geometry.dispose(); }); },
+    };
+  },
+  // Tornade de feu : elle poursuit les ennemis et les soulève
+  feu(G, f) {
+    const g = new THREE.Group(), geo = new THREE.TorusGeometry(1, 0.2, 5, 18), N = 9, D = 3.6, c = f.pos.clone().setY(0); let t = 0, tick = 0.25, to = null, chase = 0;
+    const rs = Array.from({ length: N }, (_, i) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff3208').lerp(new THREE.Color('#ffd23e'), i / (N - 1)), transparent: true, opacity: 0.82 })); g.add(m); return m; }); G.scene.add(g); sfx('dragon'); G.fx.ring(c, '#ff7a1e', 5, 0.5);
+    return {
+      update(dt) {
+        t += dt; chase -= dt; const L = G.foes(f); if (!to?.alive || chase < 0) { to = L.length ? L.reduce((a, b) => dist2(a.pos, c) * (a === to ? 3 : 1) < dist2(b.pos, c) * (b === to ? 3 : 1) ? a : b) : null; chase = 1.1; }
+        if (to) { const dx = to.pos.x - c.x, dz = to.pos.z - c.z, l = Math.hypot(dx, dz) || 1, s = Math.min(8.5 * dt, l); c.x += dx / l * s; c.z += dz / l * s; } g.position.copy(c);
+        const k = Math.min(1, t * 3) * clamp((D - t) * 4, 0, 1); rs.forEach((m, i) => { const r = (0.55 + i * 0.2) * Math.max(0.01, k); m.scale.set(r, r, r * 0.9); m.position.set(Math.sin(t * 9 + i * 0.7) * 0.05 * i, 0.2 + i * 0.52, Math.cos(t * 8 + i * 0.7) * 0.05 * i); m.rotation.set(Math.PI / 2 + Math.sin(t * 11 + i) * 0.16, Math.cos(t * 10 + i * 1.3) * 0.16, 0); });
+        for (let i = 0; i < 4; i++) { const a = rand(0, 6.3), y = rand(0, 4.4), r = 0.5 + y * 0.4; G.fx.spark({ x: c.x + Math.cos(a) * r, y, z: c.z + Math.sin(a) * r }, ['#ff5a1a', '#ffc23e', '#fff0a0'], 1, { v: 3, up: 1.2, life: 0.5, s: 0.5 }); }
+        for (const e of L) { const dx = c.x - e.pos.x, dz = c.z - e.pos.z, l = Math.hypot(dx, dz); if (l < 3.6 && l > 0.3 && e.inv <= 0) { e.pos.x += dx / l * 3 * dt; e.pos.z += dz / l * 3 * dt; } }
+        if ((tick -= dt) < 0 && t < D - 0.2) { tick = 0.3; area(G, f, c, 1.7, { dmg: 19, kb: 1.5, up: 5, quiet: true }); }
+        if (t >= D) { const q = c.clone().setY(0.8); G.fx.explosion(q, '#ff6a1a', 3, true); G.fx.debris(q, 18, '#7a3428', 10); sfx('boom'); area(G, f, c, 3.2, { dmg: 52, kb: 9, up: 8 }); return true; } return false;
+      }, dispose() { G.scene.remove(g); geo.dispose(); rs.forEach(m => m.material.dispose()); },
+    };
+  },
+  // Ère glaciaire : le sol gèle, les ennemis sont pris dans des blocs qui éclatent
+  glace(G, f) {
+    const p = props(); p.crystal ||= crystalGeo(); let t = 0, step = 0; const c = f.pos.clone().setY(0), L = [], floor = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshBasicMaterial({ color: '#c8f2ff', transparent: true, opacity: 0.62, depthWrite: false })); floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0.05, 0); floor.renderOrder = 2; G.scene.add(floor); sfx('charge'); G.fx.ring(c, '#dff7ff', 13, 0.8);
+    return {
+      update(dt) {
+        t += dt; floor.scale.setScalar(Math.max(0.01, Math.min(1, t * 2.2) * (ARENA_R - 0.3))); if (t > 2) floor.material.opacity = Math.max(0, 0.62 - (t - 2));
+        G.fx.spark({ x: rand(-9, 9), y: rand(1, 5), z: rand(-9, 9) }, '#ffffff', 2, { v: 1.2, up: -1, life: 0.8, s: 0.26 });
+        if (step === 0 && t > 0.45) { step = 1; sfx('shatter'); for (const e of G.foes(f)) { if (e.hurt(f, { dmg: 26, kb: 0, up: 0, stun: 1.35, superHit: true }, c.x, c.z) !== 'hit') continue; e.frozen = 3; const m = new THREE.Mesh(p.crystal, iceMat(0.5)); m.position.copy(e.pos).setY(e.def.h * 0.5); m.scale.set(e.r * 2.1, e.def.h * 0.85, e.r * 2.1); m.rotation.y = rand(0, 3); G.scene.add(m); L.push({ e, m }); G.fx.ring(e.pos, '#a8ecff', 2, 0.4); } }
+        if (step === 1) for (const o of L) if (o.e.alive) { o.e.vel.x = o.e.vel.z = 0; o.m.position.x = o.e.pos.x; o.m.position.z = o.e.pos.z; if (t > 1.3) o.m.rotation.z = Math.sin(t * 60) * 0.04; }
+        if (step === 1 && t > 1.7) { step = 2; G.fx.shake = 0.6; sfx('boom'); sfx('shatter'); for (const o of L) { G.scene.remove(o.m); const q = o.m.position.clone(); G.fx.debris(q, 14, '#a8ecff', 9); G.fx.explosion(q, '#7fdcff', 1.9, true); if (o.e.alive) { if (o.e.hurt(f, { dmg: 74, kb: 7, up: 8, superHit: true }, c.x, c.z) === 'hit') G.impact(f, o.e, { heavy: true }, o.e.center()); } } }
+        return t > 2.6;
+      }, dispose() { G.scene.remove(floor); floor.geometry.dispose(); floor.material.dispose(); L.forEach(o => { G.scene.remove(o.m); o.m.material.dispose(); }); },
+    };
+  },
+  // Orage divin : la foudre frappe encore et encore
+  eclair(G, f) {
+    let t = 0, n = 0, next = 0.2; const Q = [];
+    return {
+      update(dt) {
+        t += dt; G.fx.aura(f.pos, '#ffe23e', 2.4, 0.7, 2, 0.7);
+        if (n < 11 && t > next) { next = t + 0.2; n++; const L = G.foes(f), e = L.length && pick(L), q = e ? { x: e.pos.x + e.vel.x * 0.14, y: 0.1, z: e.pos.z + e.vel.z * 0.14 } : { x: rand(-7, 7), y: 0.1, z: rand(-7, 7) }; G.fx.ring(q, '#a88cff', 1.2, 0.2, { r0: 1.15 }); Q.push({ q, at: t + 0.17 }); }
+        for (const o of Q) if (!o.done && t >= o.at) { o.done = true; bolt(G, o.q); G.fx.shake = Math.max(G.fx.shake, 0.22); area(G, f, o.q, 1.15, { dmg: 25, kb: 1.5, up: 0, stun: 0.5, quiet: true }); }
+        if (n === 11 && t > next + 0.25) { n++; for (const e of G.foes(f)) { bolt(G, e.pos, 2); G.fx.explosion(e.center(), '#ffe23e', 2, true); if (e.hurt(f, { dmg: 46, kb: 8, up: 8, superHit: true }, f.pos.x, f.pos.z) === 'hit') G.impact(f, e, { heavy: true }, e.center()); } sfx('boom'); G.fx.shake = 0.7; return true; }
+        return t > 5;
+      }, dispose() {},
     };
   },
   // Rayon surchauffe : laser qui suit sa cible

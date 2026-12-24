@@ -12,6 +12,9 @@ export const STANCE = {
   mamie: { tor: [0.18, -0.15, 0], hd: [-0.14, 0.1, 0], aR: [-0.95, -0.2, -0.35], eR: [-1.15, 0, 0], aL: [-0.35, 0, 0.45], eL: [-1.1, 0, 0], lL: [-0.35, 0, 0.12], kL: [0.45, 0, 0], lR: [0.2, 0, -0.14], kR: [0.25, 0, 0] },
   ogre: { tor: [0.2, 0.15, 0], hd: [-0.16, -0.1, 0], aR: [-0.5, -0.1, -0.42], eR: [-0.85, 0, 0], aL: [-0.35, 0, 0.5], eL: [-0.7, 0, 0], lL: [-0.42, 0, 0.16], kL: [0.55, 0, 0], lR: [0.22, 0, -0.2], kR: [0.35, 0, 0] },
   poulpe: { tor: [0.15, 0.35, 0], hd: [-0.1, -0.3, 0], aR: [-0.5, -0.3, -0.8], eR: [-1.4, 0, 0], aL: [-1.3, 0.2, 0.4], eL: [-0.8, 0, 0], lL: [-0.7, 0, 0.2], kL: [0.8, 0, 0], lR: [0.35, 0, -0.25], kR: [0.5, 0, 0] },
+  feu: { tor: [0.12, 0.2, 0], hd: [-0.06, -0.15, 0], aR: [-0.8, -0.1, -0.4], eR: [-1.6, 0, 0], aL: [-1.15, 0.1, 0.35], eL: [-1.35, 0, 0], lL: [-0.45, 0, 0.14], kL: [0.55, 0, 0], lR: [0.26, 0, -0.18], kR: [0.35, 0, 0] },
+  glace: { tor: [0.14, 0.12, 0], hd: [-0.1, -0.1, 0], aR: [-0.45, 0, -0.5], eR: [-1.0, 0, 0], aL: [-0.6, 0, 0.5], eL: [-1.1, 0, 0], lL: [-0.35, 0, 0.18], kL: [0.45, 0, 0], lR: [0.2, 0, -0.2], kR: [0.3, 0, 0] },
+  eclair: { tor: [0.2, 0.4, 0], hd: [-0.14, -0.36, 0], aR: [-0.35, -0.2, -0.7], eR: [-1.7, 0, 0], aL: [-1.35, 0.15, 0.2], eL: [-0.6, 0, 0], lL: [-0.75, 0, 0.18], kL: [0.8, 0, 0], lR: [0.45, 0, -0.2], kR: [0.35, 0, 0] },
   toaster: { tor: [0.08, 0.2, 0], hd: [0, -0.15, 0], aR: [-0.9, 0, -0.3], eR: [-1.7, 0, 0], aL: [-1.15, 0, 0.3], eL: [-1.4, 0, 0], lL: [-0.35, 0, 0.12], kL: [0.45, 0, 0], lR: [0.22, 0, -0.14], kR: [0.3, 0, 0] },
 };
 
@@ -134,6 +137,9 @@ export function victory(out, t, id) {
     case 'mamie': set(out.aR, -2.6 + Math.sin(t * 14) * 0.35, 0, -0.3); set(out.eR, -0.5); set(out.aL, -0.2, 0, 0.7); set(out.eL, -1.9); set(out.tor, -0.05, 0, Math.sin(t * 5) * 0.12); out.ps[1] = b * 0.1; break;
     case 'ogre': { const s = Math.sin(t * 9); set(out.aL, -1.1 - Math.max(0, s) * 0.5, -0.4, 0.5); set(out.eL, -2.0); set(out.aR, -2.4, 0, -0.5); set(out.eR, -0.3); set(out.hd, -0.45); out.ps[1] = b * 0.08; break; }
     case 'poulpe': set(out.rg, 0, (t * 6) % (PI * 2)); set(out.aL, -0.5, 0, 1.6 + Math.sin(t * 8) * 0.3); set(out.aR, -0.5, 0, -1.6 - Math.cos(t * 8) * 0.3); set(out.eL, -0.2); set(out.eR, -0.2); break;
+    case 'feu': arms(-2.5 + Math.sin(t * 6) * 0.2, 0.55, -0.5); out.ps[1] = b * 0.35; set(out.lL, -0.9 * b, 0, 0.2); set(out.kL, 1.3 * b); break;
+    case 'glace': { const s = Math.sin(t * 7); arms(-1.2 - Math.max(0, s) * 0.5, 0.35, -1.9); set(out.tor, -0.2, s * 0.12); set(out.hd, -0.3); out.sc[1] = 1 + b * 0.05; break; }
+    case 'eclair': set(out.aR, -2.7, 0, -0.45 + Math.sin(t * 16) * 0.08); set(out.eR, 0); set(out.aL, -0.3, 0, 0.8); set(out.eL, -1.9); set(out.lL, -0.35, 0, 0.3); set(out.kL, 0.5); out.ps[1] = b * 0.15; break;
     case 'toaster': { const s = Math.sin(t * 6); set(out.aL, -1.6 + s, 0, 0.3); set(out.aR, -1.6 - s, 0, -0.3); set(out.eL, -1.5); set(out.eR, -1.5); set(out.tor, 0, s * 0.35); out.ps[1] = b * 0.2; break; }
   }
 }

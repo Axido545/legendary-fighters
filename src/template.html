@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Legendary Fighters 3 vs 3</title>
-<meta name="claude:search" content="Jeu de combat arcade 3D en 3 contre 3, jouable au clavier ou au tactile. On compose son équipe parmi six combattants cartoon (vieux maître, bébé guerrier, mamie, ogre, poulpe ninja, grille-pain robot) et on affronte l'IA dans une arène asiatique fantastique. Fighting game, beat 'em up, three.js.">
+<meta name="claude:search" content="Jeu de combat arcade 3D en 3 contre 3 ou 1 contre 1, jouable au clavier ou au tactile. On compose son équipe parmi neuf combattants cartoon (vieux maître, bébé guerrier, mamie, ogre, poulpe ninja, grille-pain robot, feu, glace, éclair) et on affronte l'IA dans une arène asiatique fantastique. Fighting game, beat 'em up, three.js.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#7d1f1c">
 <style>/*CSS*/</style>
@@ -15,7 +15,9 @@
   <div class="logo"><h1><span>LEGENDARY</span><span>FIGHTERS</span></h1><p class="vs">3 VS 3</p></div>
   <nav>
     <button class="btn big" data-go="play">JOUER</button>
-    <button class="btn" data-go="team">CHOISIR SON ÉQUIPE</button>
+    <button class="btn" data-go="solo">1 CONTRE 1</button>
+    <button class="btn" data-go="team">MON ÉQUIPE</button>
+    <button class="btn" data-go="pass">PASS</button>
     <button class="btn" data-go="skins">SKINS OR</button>
     <button class="btn" data-go="controls">COMMANDES</button>
   </nav>
@@ -25,7 +27,7 @@
 
 <section id="team" class="screen panel" hidden>
   <div class="sheet">
-    <h2>Choisis tes 3 combattants</h2>
+    <h2 id="team-h">Choisis tes 3 combattants</h2>
     <div class="cols"><div><div id="roster"></div><p id="hint"></p>
       <div class="row"><span id="dl">Difficulté</span><div id="diff" class="seg" role="group" aria-labelledby="dl"></div></div></div>
       <div id="info"></div></div>
@@ -57,7 +59,7 @@
 
 <section id="end" class="screen" hidden>
   <h2></h2><p></p><dl id="stats"></dl>
-  <nav><button class="btn big" id="btn-chest" data-go="chest">OUVRIR LE COFFRE</button><button class="btn" id="btn-again" data-go="play">REVANCHE</button><button class="btn" data-go="team">CHANGER D'ÉQUIPE</button><button class="btn ghost" data-go="menu">MENU PRINCIPAL</button></nav>
+  <nav><button class="btn big" id="btn-chest" data-go="chest">OUVRIR LE COFFRE</button><button class="btn" id="btn-again" data-go="play">REVANCHE</button><button class="btn" id="btn-team" data-go="team">CHANGER D'ÉQUIPE</button><button class="btn ghost" data-go="menu">MENU PRINCIPAL</button></nav>
 </section>
 
 <section id="chest" class="screen" hidden>
@@ -67,10 +69,18 @@
 
 <section id="skins" class="screen panel" hidden>
   <div class="sheet"><header><h2>Skins or</h2><span class="purse"></span></header>
-    <p>Gagne un combat pour recevoir un coffre. Il contient des pièces et, rarement, un skin or.</p>
+    <p>Gagne un combat pour recevoir un coffre. Le pass en donne aussi. Un coffre contient des pièces et, rarement, un skin or.</p>
     <div id="golds"></div>
     <p id="odds"></p>
     <form id="code"><label for="code-in">Code secret</label><input id="code-in" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"><button class="btn sm">VALIDER</button><p id="code-msg" role="status"></p></form>
+    <footer><button class="btn sm ghost" data-go="menu">RETOUR</button><button class="btn sm wait" data-go="chest" hidden></button></footer></div>
+</section>
+
+<section id="pass" class="screen panel" hidden>
+  <div class="sheet"><header><h2>Pass</h2><span id="pass-n"></span></header>
+    <p>Chaque partie terminée, gagnée ou perdue, te fait avancer d'une case. Une case donne 1 coffre, la dernière en donne 20.</p>
+    <div id="pass-bar"><i></i></div>
+    <ol id="cells"></ol>
     <footer><button class="btn sm ghost" data-go="menu">RETOUR</button><button class="btn sm wait" data-go="chest" hidden></button></footer></div>
 </section>
 
