@@ -1,0 +1,100 @@
+// Menus, HUD et commandes tactiles.
+import * as THREE from 'three';
+import { ROSTER, byId, DIFF } from './roster.js';
+import { sfx, toggleMute, isMuted } from './audio.js';
+import { clamp } from './util.js';
+import { gfx, setPref } from './gfx.js';
+
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const el = (cls, html = '', tag = 'div') => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };
+const v = new THREE.Vector3();
+const STAT = ['Vie', 'Vitesse', 'Puissance'];
+
+export class UI {
+  constructor(G) {
+    this.G = G; this.cards = new Map(); this.heads = new Map(); this.floats = []; this.fi = 0;
+    if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
+    addEventListener('touchstart', () => document.body.classList.add('touch'), { passive: true, once: true });
+    const click = (s, f) => $$(s).forEach(b => b.addEventListener('click', () => { sfx('ui'); f(b); }));
+    click('[data-go=play]', () => G.startMatch()); click('[data-go=team]', () => { if (G.phase !== 'menu') G.toMenu(); this.openTeam(); }); click('[data-go=menu]', () => G.toMenu());
+    click('[data-go=controls]', () => { $('#controls').hidden = false; $('#controls .close').focus(); }); click('#controls .close', () => { $('#controls').hidden = true; });
+    click('[data-go=resume]', () => G.pause(false)); click('#btn-pause', () => G.pause(true)); click('#btn-cam', () => G.toggleCam());
+    click('.mute', () => { toggleMute(); this.mute(); }); this.mute();
+    addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#controls').hidden) { $('#controls').hidden = true; e.stopImmediatePropagation(); } }, true);
+    $('#gfx').append(...[['auto', 'Auto'], ['high', 'Beaux'], ['light', 'Légers']].map(([k, n]) => { const b = el('', n, 'button'); b.type = 'button'; b.setAttribute('aria-pressed', gfx.pref === k); b.onclick = () => { if (gfx.pref !== k) setPref(k); }; return b; }));
+    if (gfx.pref === 'auto' && gfx.light) $('#gfxh').textContent = 'Mode léger choisi pour cet appareil.';
+    // équipe
+    $('#roster').append(...ROSTER.map(d => { const b = el('pick', `<img alt="" src="${G.portraits[d.id]}"><span>${d.short}</span><i></i>`, 'button'); b.type = 'button'; b.dataset.id = d.id; b.style.setProperty('--c', d.color); b.onclick = () => { sfx('ui'); this.toggle(d.id); }; b.onpointerenter = () => this.info(d.id); b.onfocus = () => this.info(d.id); return b; }));
+    $('#diff').append(...Object.entries(DIFF).map(([k, d]) => { const b = el('', d.n, 'button'); b.type = 'button'; b.dataset.k = k; b.onclick = () => { sfx('ui'); G.diffKey = k; G.diff = d; this.team(); }; return b; }));
+    // actions en combat
+    $$('#acts button').forEach(b => { b.tabIndex = -1; b.addEventListener('pointerdown', e => { e.preventDefault(); b.classList.add('down'); const a = b.dataset.act; if (a === 'swap') G.swap(); else G.act(a); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, () => b.classList.remove('down')); b.addEventListener('contextmenu', e => e.preventDefault()); });
+    this.stick();
+    for (let i = 0; i < 26; i++) { const f = el('float'); $('#world').append(f); this.floats.push({ e: f, t: 9 }); }
+    this.arrow = el('arrow'); $('#world').append(this.arrow);
+  }
+  mute() { $$('.mute').forEach(b => { b.classList.toggle('off', isMuted()); b.setAttribute('aria-label', isMuted() ? 'Activer le son' : 'Couper le son'); b.title = isMuted() ? 'Activer le son' : 'Couper le son'; }); }
+  show(id) { for (const s of ['menu', 'team', 'pause', 'end', 'hud', 'controls']) $('#' + s).hidden = s !== id; document.activeElement?.blur?.(); }
+
+  // ---------- choix d'équipe ----------
+  openTeam() { this.sel = [...this.G.teamIds]; this.show('team'); this.info(this.sel[0]); this.team(); }
+  toggle(id) { const i = this.sel.indexOf(id); if (i >= 0) this.sel.splice(i, 1); else { if (this.sel.length >= 3) this.sel.shift(); this.sel.push(id); } this.info(id); this.team(); if (this.sel.length === 3) { this.G.teamIds = [...this.sel]; this.G.layoutMenu(); } }
+  team() {
+    const n = this.sel.length; $$('.pick').forEach(b => { const i = this.sel.indexOf(b.dataset.id); b.classList.toggle('on', i >= 0); b.setAttribute('aria-pressed', i >= 0); b.querySelector('i').textContent = i >= 0 ? i + 1 : ''; });
+    $('#go').disabled = n !== 3; $('#hint').textContent = n === 3 ? 'Les trois autres seront tes adversaires.' : `Encore ${3 - n} combattant${3 - n > 1 ? 's' : ''} à choisir.`;
+    $$('#diff button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === this.G.diffKey));
+  }
+  info(id) {
+    const d = byId[id]; if (this.infoId === id) return; this.infoId = id;
+    $('#info').innerHTML = `<img alt="" src="${this.G.portraits[id]}"><div><h3>${d.name}</h3><b>${d.style}</b><p>${d.desc}</p></div><dl>${STAT.map((s, i) => `<div><dt>${s}</dt><dd>${[1, 2, 3, 4, 5].map(k => `<i class="${k <= d.stats[i] ? 'f' : ''}"></i>`).join('')}</dd></div>`).join('')}</dl><ul><li><kbd>J</kbd>${d.j[0].n}</li><li><kbd>K</kbd>${d.k.n}</li><li><kbd>L</kbd>${d.l.n}</li><li class="sup"><kbd>U</kbd>${d.u.n}</li></ul>`;
+    $('#info').style.setProperty('--c', d.color);
+  }
+
+  // ---------- HUD ----------
+  startHud() {
+    const G = this.G; this.show('hud'); this.cards.clear(); this.heads.forEach(h => h.e.remove()); this.heads.clear(); $('#msg').innerHTML = ''; $('#cut').className = ''; $('#combo').className = '';
+    for (const t of [0, 1]) { const box = $(t ? '#tb' : '#ta'); box.innerHTML = ''; for (const f of G.allies(t)) {
+      const c = el('card', `<span class="face"><img alt="" src="${G.portraits[f.id]}"><em>KO</em></span><span class="nfo"><span class="nm">${f.def.short}</span><span class="hp"><i class="gh"></i><i class="v"></i></span><span class="en"><i></i></span></span>`, t ? 'div' : 'button'); if (!t) { c.type = 'button'; c.tabIndex = -1; c.setAttribute('aria-label', 'Contrôler ' + f.def.name); c.addEventListener('pointerdown', e => { e.preventDefault(); G.swap(f); }); }
+      c.style.setProperty('--c', f.def.color); box.append(c); this.cards.set(f, { c, v: c.querySelector('.v'), gh: c.querySelector('.gh'), en: c.querySelector('.en i'), g: 1, hp: -1, e: -1 });
+      const h = el('head t' + t, '<i><b></b></i>'); $('#world').append(h); this.heads.set(f, { e: h, b: h.querySelector('b'), hp: -1 }); } }
+    this.floats.forEach(f => { f.t = 9; f.e.style.opacity = 0; }); this.setPlayer(); this.kos();
+    this.msg('Prépare-toi', 'soft', 2.6);
+  }
+  setPlayer() { const p = this.G.player; for (const [f, c] of this.cards) c.c.classList.toggle('me', f === p); const d = p.def; const L = { punch: d.j[0].n, kick: d.k.n, special: d.l.n, super: d.u.n }; for (const k in L) $(`#acts [data-act=${k}] span`).textContent = L[k]; $('#acts').style.setProperty('--c', d.color); this.arrow.textContent = 'TOI'; }
+  kos() { const k = this.G.koCount; $('#ko').innerHTML = `<b>${k[0]}</b><span>KO</span><b>${k[1]}</b>`; }
+  ko(f) { this.kos(); this.cards.get(f).c.classList.add('dead'); this.msg(`${f.def.short} est KO !`, f.team ? 'good' : 'bad', 1.5); }
+  fight() { this.msg('COMBAT !', 'huge', 1.3); }
+  msg(t, cls, dur) { const m = el('m ' + cls); m.textContent = t; $('#msg').replaceChildren(m); clearTimeout(this.mt); this.mt = setTimeout(() => m.remove(), dur * 1000); }
+  toast(t) { const m = $('#toast'); m.textContent = t; m.classList.remove('on'); void m.offsetWidth; m.classList.add('on'); }
+  banner(f) { const c = $('#cut'); c.innerHTML = `<img alt="" src="${this.G.portraits[f.id]}"><div><small>${f.def.name}</small><strong>${f.def.u.n}</strong></div>`; c.style.setProperty('--c', f.def.color); c.className = ''; void c.offsetWidth; c.className = 'on' + (f.team ? ' r' : ''); }
+  combo(n, dmg) { const c = $('#combo'); if (!n) { c.className = ''; return; } c.innerHTML = `<b>${n}</b> coups<small>${dmg} dégâts</small>`; c.className = ''; void c.offsetWidth; c.className = 'on'; }
+  deny(a) { const b = $(`#acts [data-act=${a}]`); b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); }
+  float(f, t, cls) { const o = this.floats[this.fi]; this.fi = (this.fi + 1) % this.floats.length; o.t = 0; o.x = f.pos.x + (Math.random() - 0.5) * 0.9; o.y = f.pos.y + f.def.h * 0.85 * f.sMul; o.z = f.pos.z; o.e.textContent = t; o.e.className = 'float ' + cls; }
+  pause(on) { $('#pause').hidden = !on; if (!on) { $('#controls').hidden = true; document.activeElement?.blur?.(); } }
+  end(win) {
+    const G = this.G, s = Math.round(G.fightTime), mvp = [...G.allies(0)].sort((a, b) => b.dealt - a.dealt)[0]; this.show('end'); $('#end').className = 'screen ' + (win ? 'win' : 'lose'); $('#end h2').textContent = win ? 'VICTOIRE' : 'DÉFAITE';
+    $('#end p').textContent = win ? 'Les trois adversaires sont au tapis. Quelle équipe !' : 'Ton équipe est au tapis… mais personne ne reste par terre bien longtemps.';
+    $('#stats').innerHTML = `<div><dt>Durée</dt><dd>${(s / 60) | 0}:${String(s % 60).padStart(2, '0')}</dd></div><div><dt>KO</dt><dd>${G.koCount[0]} – ${G.koCount[1]}</dd></div><div><dt>Meilleur combo</dt><dd>${G.combo.best}</dd></div><div class="mvp"><img alt="" src="${G.portraits[mvp.id]}"><span><dt>Plus gros cogneur</dt><dd>${mvp.def.short}</dd><small>${mvp.dealt} dégâts</small></span></div>`;
+  }
+
+  // ---------- joystick tactile ----------
+  stick() {
+    const s = $('#stick'), k = $('#stick i'), I = this.G.input; let id = null; const R = 46;
+    const mv = e => { const b = s.getBoundingClientRect(); let x = e.clientX - b.left - b.width / 2, y = e.clientY - b.top - b.height / 2; const l = Math.hypot(x, y); if (l > R) { x *= R / l; y *= R / l; } k.style.transform = `translate(${x}px,${y}px)`; const q = clamp(Math.hypot(x, y) / R, 0, 1); I.jx = q > 0.18 ? x / R : 0; I.jy = q > 0.18 ? -y / R : 0; };
+    s.addEventListener('pointerdown', e => { e.preventDefault(); id = e.pointerId; s.setPointerCapture(id); mv(e); }); s.addEventListener('pointermove', e => { if (e.pointerId === id) mv(e); });
+    for (const n of ['pointerup', 'pointercancel']) s.addEventListener(n, e => { if (e.pointerId !== id) return; id = null; I.jx = I.jy = 0; k.style.transform = ''; });
+  }
+
+  // ---------- à chaque image ----------
+  project(x, y, z) { v.set(x, y, z).project(this.G.camera); return v.z < 1 ? [(v.x * 0.5 + 0.5) * this.G.w, (-v.y * 0.5 + 0.5) * this.G.h] : null; }
+  update(dt) {
+    const G = this.G; if ($('#hud').hidden) return; const inFight = G.phase === 'fight' && !G.cine; $('#world').style.opacity = G.cine || G.phase !== 'fight' ? 0 : 1; $('#hud').classList.toggle('cine', !!G.cine || G.phase === 'intro' || (G.phase === 'ending' && G.phT > 1));
+    for (const [f, c] of this.cards) {
+      const h = f.hp / f.maxHp; if (h !== c.hp) { c.hp = h; c.v.style.transform = `scaleX(${h})`; c.v.className = 'v' + (h < 0.28 ? ' low' : h < 0.55 ? ' mid' : ''); } if (c.g > h) { c.g = Math.max(h, c.g - dt * 0.35); c.gh.style.transform = `scaleX(${c.g})`; } else c.g = h;
+      const e = Math.round(f.energy); if (e !== c.e) { c.e = e; c.en.style.transform = `scaleX(${e / 100})`; c.c.classList.toggle('full', e >= 100 && f.alive); }
+    }
+    for (const [f, o] of this.heads) { const p = f.alive && inFight && this.project(f.pos.x, f.pos.y + (f.def.h * f.def.scale + 0.62) * f.sMul, f.pos.z); if (!p) { o.e.style.opacity = 0; continue; } o.e.style.opacity = 1; o.e.style.transform = `translate(-50%,-100%) translate(${p[0]}px,${p[1]}px)`; if (f.hp !== o.hp) { o.hp = f.hp; o.b.style.transform = `scaleX(${f.hp / f.maxHp})`; } if (f === G.player) this.arrow.style.transform = `translate(-50%,-100%) translate(${p[0]}px,${p[1] - 14 - Math.abs(Math.sin(G.time * 5)) * 7}px)`; }
+    this.arrow.style.opacity = G.player?.alive ? 1 : 0;
+    for (const o of this.floats) { if (o.t > 0.9) { if (o.t < 8) { o.t = 9; o.e.style.opacity = 0; } continue; } o.t += dt; const p = this.project(o.x, o.y + o.t * 1.5, o.z); if (p) { const s = o.t < 0.12 ? 0.6 + o.t * 7 : 1.44 - Math.min(0.44, (o.t - 0.12) * 3); o.e.style.transform = `translate(-50%,-50%) translate(${p[0]}px,${p[1]}px) scale(${s})`; o.e.style.opacity = o.t > 0.6 ? (0.9 - o.t) / 0.3 : 1; } }
+    const p = G.player; if (p) { const L = $('#acts [data-act=special]'), U = $('#acts [data-act=super]'), D = $('#acts [data-act=dodge]'); L.style.setProperty('--cd', p.cdL / p.def.l.cd); U.style.setProperty('--cd', 1 - p.energy / 100); U.classList.toggle('ready', p.energy >= 100 && p.alive); D.style.setProperty('--cd', p.cdDodge / 0.85); }
+  }
+}

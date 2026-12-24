@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Legendary Fighters 3 vs 3</title>
+<meta name="claude:search" content="Jeu de combat arcade 3D en 3 contre 3, jouable au clavier ou au tactile. On compose son équipe parmi six combattants cartoon (vieux maître, bébé guerrier, mamie, ogre, poulpe ninja, grille-pain robot) et on affronte l'IA dans une arène asiatique fantastique. Fighting game, beat 'em up, three.js.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#7d1f1c">
+<style>/*CSS*/</style>
+</head>
+<body>
+<canvas id="scene" aria-label="Arène de combat en 3D"></canvas>
+
+<section id="menu" class="screen" hidden>
+  <div class="logo"><h1><span>LEGENDARY</span><span>FIGHTERS</span></h1><p class="vs">3 VS 3</p></div>
+  <nav>
+    <button class="btn big" data-go="play">JOUER</button>
+    <button class="btn" data-go="team">CHOISIR SON ÉQUIPE</button>
+    <button class="btn" data-go="controls">COMMANDES</button>
+  </nav>
+  <button class="ic mute"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/><path class="x" d="M16.5 9.5l5 5m0-5l-5 5"/></svg></button>
+</section>
+
+<section id="team" class="screen panel" hidden>
+  <div class="sheet">
+    <h2>Choisis tes 3 combattants</h2>
+    <div class="cols"><div><div id="roster"></div><p id="hint"></p>
+      <div class="row"><span id="dl">Difficulté</span><div id="diff" class="seg" role="group" aria-labelledby="dl"></div></div></div>
+      <div id="info"></div></div>
+    <footer><button class="btn sm ghost" data-go="menu">RETOUR</button><button class="btn sm" id="go" data-go="play">AU COMBAT</button></footer>
+  </div>
+</section>
+
+<section id="hud" hidden>
+  <div id="world"></div>
+  <div class="teams"><div id="ta"></div><div id="ko"></div><div id="tb"></div></div>
+  <div id="tools">
+    <button class="ic" id="btn-pause" tabindex="-1" aria-label="Pause" title="Pause (Échap)"><svg viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
+    <button class="ic" id="btn-cam" tabindex="-1" aria-label="Changer de caméra" title="Changer de caméra (C)"><svg viewBox="0 0 24 24"><path d="M3 7h11v10H3zM15.5 10.5L21 7v10l-5.5-3.5z"/></svg></button>
+  </div>
+  <div id="combo"></div><div id="toast" role="status"></div>
+  <div id="stick" aria-hidden="true"><i></i></div>
+  <div id="acts">
+    <button data-act="punch"><kbd>J</kbd><span></span></button><button data-act="kick"><kbd>K</kbd><span></span></button><button data-act="special"><kbd>L</kbd><span></span></button><button data-act="super"><kbd>U</kbd><span></span></button>
+    <button data-act="jump" class="mini"><kbd>Espace</kbd><span>Sauter</span></button><button data-act="dodge" class="mini"><kbd>Maj</kbd><span>Esquiver</span></button><button data-act="swap" class="mini"><kbd>Tab</kbd><span>Changer</span></button>
+  </div>
+  <div id="cut"></div><div id="msg" role="status"></div>
+</section>
+
+<section id="pause" class="screen panel" hidden>
+  <div class="sheet slim"><h2>Pause</h2><nav>
+    <button class="btn" data-go="resume">REPRENDRE</button><button class="btn" data-go="controls">COMMANDES</button><button class="btn" data-go="play">RECOMMENCER</button><button class="btn ghost" data-go="menu">MENU PRINCIPAL</button></nav>
+    <button class="ic mute"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/><path class="x" d="M16.5 9.5l5 5m0-5l-5 5"/></svg></button></div>
+</section>
+
+<section id="end" class="screen" hidden>
+  <h2></h2><p></p><dl id="stats"></dl>
+  <nav><button class="btn big" data-go="play">REVANCHE</button><button class="btn" data-go="team">CHANGER D'ÉQUIPE</button><button class="btn ghost" data-go="menu">MENU PRINCIPAL</button></nav>
+</section>
+
+<section id="controls" class="screen panel" role="dialog" aria-modal="true" aria-label="Commandes" hidden>
+  <div class="sheet"><h2>Commandes</h2>
+    <div class="keys">
+      <ul><li><kbd>Z</kbd>Avancer</li><li><kbd>S</kbd>Reculer</li><li><kbd>Q</kbd>Aller à gauche</li><li><kbd>D</kbd>Aller à droite</li><li><kbd>Espace</kbd>Sauter</li><li><kbd>Maj</kbd>Esquiver</li><li><kbd>Tab</kbd>Changer de combattant</li></ul>
+      <ul><li><kbd>J</kbd>Coup de poing</li><li><kbd>K</kbd>Coup de pied</li><li><kbd>L</kbd>Attaque spéciale</li><li><kbd>U</kbd>Super attaque</li><li><kbd>C</kbd>Changer de caméra</li><li><kbd>Échap</kbd>Pause</li></ul>
+      <div class="tips"><h3>Pour bien cogner</h3><p><b>J J J</b> enchaîne trois coups, le dernier projette.</p><p><b>J J K</b> termine l'enchaînement au pied.</p><p><b>Espace puis J ou K</b> déclenche une attaque plongeante.</p><p>Donner et recevoir des coups remplit la jauge jaune. Pleine, elle libère la super attaque.</p><p>Sur mobile : le joystick à gauche, les boutons à droite. Touche un portrait pour prendre ce combattant.</p></div>
+    </div>
+    <footer><div class="row"><span id="gl">Graphismes</span><div id="gfx" class="seg" role="group" aria-labelledby="gl"></div><small id="gfxh">Changer recharge le jeu.</small></div><button class="btn sm close">COMPRIS</button></footer></div>
+</section>
+
+<div id="fatal" hidden><h2>Impossible de lancer le jeu</h2><p></p></div>
+<script>/*JS*/</script>
+</body>
+</html>
