@@ -2,8 +2,8 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>Papi et son Goku</title>
-<meta name="claude:search" content="Papi et son Goku : jeu de combat arcade 3D en 3 contre 3 ou 1 contre 1, jouable au clavier ou au tactile. On compose son équipe parmi treize combattants cartoon (vieux maître, bébé guerrier, mamie, ogre, poulpe ninja, grille-pain robot, feu, glace, éclair, pirate, requin, astronaute, Ali et ses claquettes) et on affronte l'IA dans six maps tirées au hasard, en musique. Fighting game, beat 'em up, three.js.">
+<title>Papi et Sun Roku</title>
+<meta name="claude:search" content="Papi et Sun Roku : jeu de combat arcade 3D en 3 contre 3 ou 1 contre 1, jouable au clavier ou au tactile. On compose son équipe parmi treize combattants cartoon (vieux maître, bébé guerrier, mamie, ogre, poulpe ninja, grille-pain robot, feu, glace, éclair, pirate, requin, astronaute, Ali et ses claquettes) et on affronte l'IA dans six maps tirées au hasard, en musique. Fighting game, beat 'em up, three.js.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#7d1f1c">
 <style>/*CSS*/</style>
@@ -12,13 +12,13 @@
 <canvas id="scene" aria-label="Arène de combat en 3D"></canvas>
 
 <section id="menu" class="screen" hidden>
-  <div class="logo"><h1><span>PAPI ET</span><span>SON GOKU</span></h1><p class="vs">3 VS 3</p></div>
+  <div class="logo"><h1><span>PAPI ET</span><span>SUN ROKU</span></h1><p class="vs">3 VS 3</p></div>
   <nav>
     <button class="btn big" data-go="play">JOUER</button>
     <button class="btn" data-go="solo">1 CONTRE 1</button>
     <button class="btn" data-go="team">MON ÉQUIPE</button>
-    <button class="btn" data-go="pass">PASS</button>
-    <button class="btn" data-go="skins">SKINS OR</button>
+    <button class="btn" data-go="pass">PASS<i id="dot" hidden></i></button>
+    <button class="btn" data-go="shop">BOUTIQUE</button>
     <button class="btn" data-go="controls">COMMANDES</button>
   </nav>
   <div class="bank"><span class="purse"></span><span class="cups"></span><button class="btn sm wait" data-go="chest" hidden></button></div>
@@ -64,25 +64,25 @@
 
 <section id="chest" class="screen" hidden>
   <div id="loot" role="status"></div>
-  <nav hidden><button class="btn big" id="btn-next" data-go="chest">COFFRE SUIVANT</button><button class="btn" id="btn-all" data-go="chests">TOUT OUVRIR</button><button class="btn" id="btn-play" data-go="play">REJOUER</button><button class="btn" data-go="skins">SKINS OR</button><button class="btn ghost" data-go="menu">MENU PRINCIPAL</button></nav>
+  <nav hidden><button class="btn big" id="btn-next" data-go="chest">COFFRE SUIVANT</button><button class="btn" id="btn-all" data-go="chests">TOUT OUVRIR</button><button class="btn" id="btn-play" data-go="play">REJOUER</button><button class="btn" data-go="shop">BOUTIQUE</button><button class="btn ghost" data-go="menu">MENU PRINCIPAL</button></nav>
 </section>
 
-<section id="skins" class="screen panel" hidden>
-  <div class="sheet"><header><h2>Skins or</h2><span class="purse"></span></header>
-    <p>Gagne un combat pour recevoir un coffre. Le pass en donne aussi. Un coffre contient des pièces et, rarement, un skin or.</p>
-    <div id="golds"></div>
+<section id="shop" class="screen" hidden>
+  <div class="sheet"><header><h2>Boutique</h2><span class="purse"></span></header>
+    <div id="shop-tabs" class="seg" role="group" aria-label="Rayons"></div>
+    <div class="deal"><div id="shop-name"></div><p id="shop-desc"></p><button id="shop-buy" class="btn sm"></button><p id="shop-msg" role="status"></p></div>
+    <div id="shelf"></div>
     <p id="odds"></p>
     <form id="code"><label for="code-in">Code secret</label><input id="code-in" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"><button class="btn sm">VALIDER</button><p id="code-msg" role="status"></p></form>
     <footer><button class="btn sm ghost" data-go="menu">RETOUR</button><button class="btn sm wait" data-go="chest" hidden></button></footer></div>
 </section>
 
 <section id="pass" class="screen panel" hidden>
-  <div class="sheet"><header><h2>Pass</h2><span id="pass-n"></span></header>
-    <p>Chaque partie terminée, gagnée ou perdue, te fait avancer d'une case. Une case donne 1 coffre, la dernière en donne 20.</p>
-    <div id="pass-bar"><i></i></div>
-    <ol id="cells"></ol>
+  <div class="sheet"><header><h2 id="pass-h">Pass Soleil</h2><span id="pass-n"></span><span class="purse"></span></header>
+    <p id="pass-say"></p>
+    <div class="lanes"><div class="side"><b>SOLEIL</b><b>GRATUIT</b></div><ol id="track"></ol><div id="gain" role="status"></div></div>
     <div class="cuprow"><span id="cup-n"></span><div><div id="cup-bar"><i></i></div><p id="cup-next"></p></div></div>
-    <footer><button class="btn sm ghost" data-go="menu">RETOUR</button><button class="btn sm wait" data-go="chest" hidden></button></footer></div>
+    <footer><button class="btn sm ghost" data-go="menu">RETOUR</button><button class="btn sm wait" data-go="chest" hidden></button><button class="btn sm" id="pass-new" hidden>NOUVELLE SAISON</button><button class="btn sm" id="pass-plus"></button><button class="btn sm" id="pass-all" hidden></button></footer></div>
 </section>
 
 <section id="controls" class="screen panel" role="dialog" aria-modal="true" aria-label="Commandes" hidden>

@@ -54,7 +54,7 @@ function prep(g, color, p = [0, 0, 0], r = [0, 0, 0], s = 1) {
   return g;
 }
 export const part = (b, g, color, p, r, s) => { b.userData.parts.push(prep(g, color, p, r, s)); };
-const glow = (b, g, color, p, r, s) => { b.userData.glow.push(prep(g, color, p, r, s)); };
+export const glow = (b, g, color, p, r, s) => { b.userData.glow.push(prep(g, color, p, r, s)); };
 
 export function finalize(root, mat, outline = true, skin = outline) {
   const list = [], solid = [], bones = [];
@@ -82,7 +82,7 @@ export function finalize(root, mat, outline = true, skin = outline) {
 }
 
 // un pic orienté selon une direction
-function spike(b, color, p, dir, len, r, seg = 7) {
+export function spike(b, color, p, dir, len, r, seg = 7) {
   const g = cone(r, len, seg); g.translate(0, len / 2, 0);
   part(b, g, color, p, new THREE.Quaternion().setFromUnitVectors(_up, new THREE.Vector3(...dir).normalize()));
 }
@@ -179,7 +179,7 @@ export function setExpression(m, name, blink = 1) {
 }
 
 // élément souple : barbe, moustache, rubans, tentacules…
-const dang = (m, b, amp = 0.12, lag = 0.25, phase = Math.random() * 6, base = null) =>
+export const dang = (m, b, amp = 0.12, lag = 0.25, phase = Math.random() * 6, base = null) =>
   m.dang.push({ b, amp, lag, phase, rx: base ? base[0] : b.rotation.x, rz: base ? base[2] : b.rotation.z });
 
 // =====================================================================
@@ -755,12 +755,18 @@ export const BUILD = { maitre: buildMaitre, bebe: buildBebe, mamie: buildMamie, 
 
 // skin or : remplace les couleurs du corps par un dégradé doré (yeux, sourcils et bouche gardent les leurs)
 const GOLD = ['#6e3300', '#c9780a', '#ffc22e', '#fff0a0'].map(c => new THREE.Color(c));
-export function paintGold(root, on) {
-  root.traverse(o => {
-    if (!o.isSkinnedMesh || o.material === outlineMat) return; const c = o.geometry.attributes.color, d = o.userData;
-    if (!d.base) { d.base = c.array.slice(); d.gold = new Float32Array(c.array.length); for (let i = 0; i < d.base.length; i += 3) { const l = Math.sqrt(d.base[i] * 0.3 + d.base[i + 1] * 0.55 + d.base[i + 2] * 0.15) * 2.999, k = Math.floor(l); _c.copy(GOLD[k]).lerp(GOLD[k + 1], l - k).toArray(d.gold, i); } }
-    c.array.set(on ? d.gold : d.base); c.needsUpdate = true;
-  });
+export function paintSkin(root, key, map) {
+  // la liste est figée au premier appel, avant l'ajout des accessoires, qui gardent leurs propres couleurs
+  const L = root.userData.paint ||= (() => { const l = []; root.traverse(o => { if (o.isMesh && o.material !== outlineMat && o.geometry.attributes.color) l.push(o); }); return l; })();
+  for (const o of L) {
+    const c = o.geometry.attributes.color, d = o.userData; d.base ||= c.array.slice(); d.paints ||= {};
+    if (key && !d.paints[key]) {
+      const a = d.paints[key] = d.base.slice();
+      if (key === 'or') { if (o.isSkinnedMesh) for (let i = 0; i < a.length; i += 3) { const l = Math.sqrt(a[i] * 0.3 + a[i + 1] * 0.55 + a[i + 2] * 0.15) * 2.999, k = Math.floor(l); _c.copy(GOLD[k]).lerp(GOLD[k + 1], l - k).toArray(a, i); } }
+      else { const M = new Map(Object.entries(map).map(([x, y]) => [new THREE.Color(x).getHex(), new THREE.Color(y)])); for (let i = 0; i < a.length; i += 3) M.get(_c.fromArray(a, i).getHex())?.toArray(a, i); }
+    }
+    c.array.set(key ? d.paints[key] : d.base); c.needsUpdate = true;
+  }
 }
 
 // coffre au trésor : corps, couvercle articulé et tas de pièces
