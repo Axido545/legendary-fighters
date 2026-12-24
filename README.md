@@ -1,6 +1,6 @@
-# LEGENDARY FIGHTERS 3 VS 3
+# PAPI ET SON GOKU
 
-Jeu de combat 3D en 3 contre 3 ou 1 contre 1, avec neuf combattants (Three.js). `index.html` est autonome : il contient le jeu, Three.js et les polices, et marche hors connexion.
+Jeu de combat 3D en 3 contre 3 ou 1 contre 1, avec treize combattants (Three.js). `index.html` est autonome : il contient le jeu, Three.js et les polices, et marche hors connexion.
 
 ## Lancer
 - Double-clic sur `index.html`, ou `npm start` puis http://localhost:5180 (l'adresse pour téléphone s'affiche aussi).
@@ -16,7 +16,8 @@ Le code est dans `src/`. Après une modification : `npm install` (la première f
 | `fighter.js` | physique, enchaînements, collisions, réactions |
 | `powers.js` | projectiles et super attaques |
 | `ai.js` | alliés et ennemis |
-| `arena.js`, `fx.js`, `audio.js` | décor, effets, bruitages |
-| `loot.js` | coffres, pièces, skins or et pass de 50 cases : gains, chances et prix |
+| `maps.js`, `arena.js` | les six maps (tirées au hasard), dont le temple |
+| `fx.js`, `audio.js`, `music.js` | effets, bruitages, musiques originales |
+| `loot.js` | coffres, pièces, skins or, trophées, codes et pass de 50 cases |
 | `gfx.js` | mode léger pour les machines sans carte 3D |
 | `main.js`, `ui.js`, `style.css`, `template.html` | match, caméra, contrôles, menus |
