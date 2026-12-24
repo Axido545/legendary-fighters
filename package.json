@@ -1,0 +1,19 @@
+{
+  "name": "legendary-fighters",
+  "version": "1.0.0",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node serve.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "description": "",
+  "dependencies": {
+    "@fontsource-variable/fredoka": "^5.3.1",
+    "@fontsource/lilita-one": "^5.3.1",
+    "esbuild": "^0.28.2",
+    "three": "^0.188.0"
+  }
+}
