@@ -1,6 +1,6 @@
 // Un combattant : physique, machine à états, coups, réactions et animation.
 import * as THREE from 'three';
-import { BUILD, toon, setExpression } from './models.js';
+import { BUILD, toon, setExpression, paintGold } from './models.js';
 import { STANCE, newPose, JOINTS, sample, setStance, idle, run, jump, fly, down, victory } from './anim.js';
 import { clamp, damp, lerp, angDiff, rand, dist2, TAU } from './util.js';
 import { ARENA_R } from './arena.js';
@@ -31,6 +31,7 @@ export class Fighter {
     this.inv = 0; this.combo = 0; this.comboT = 0; this.juggle = 0; this.stagger = 0; this.flash = 0; this.sMul = 1; this.sTo = 1; this.inked = 0; this.t = rand(0, 9); this.ph = 0; this.buf = {}; this.mx = this.mz = 0;
     this.dealt = 0; this.target = null; this.expr = 'ready'; this.blinkT = rand(1, 4); this.setState('free'); this.cur.rg[0] = this.cur.rg[1] = this.cur.rg[2] = 0; this.cur.lie[0] = 0; this.readyRang = false;
   }
+  setGold(on) { if (!!on === !!this.gold) return; this.gold = !!on; paintGold(this.root, this.gold); }
   get alive() { return this.hp > 0; }
   get r() { return this.def.r * this.sMul; }
   get grounded() { return this.pos.y <= 0.001; }

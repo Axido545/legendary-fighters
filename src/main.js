@@ -9,6 +9,8 @@ import { launch, updateProjs, SUPERS } from './powers.js';
 import { ROSTER, DEFAULT_TEAM, DIFF, ALLY } from './roster.js';
 import { sfx, initAudio } from './audio.js';
 import { gfx, rememberSlow } from './gfx.js';
+import { buildChest, coinGeo, toon } from './models.js';
+import { isGold, winChest, openChest } from './loot.js';
 import { damp, dist2, clamp, rand, angDiff } from './util.js';
 
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* stockage indisponible */ } } };
@@ -25,7 +27,7 @@ class Game {
     const t = store.get('lf-team', DEFAULT_TEAM); this.teamIds = Array.isArray(t) && t.length === 3 && t.every(i => ROSTER.some(r => r.id === i)) ? t : [...DEFAULT_TEAM];
     this.arena = buildArena(this.scene); this.fx = new FX(this.scene);
     this.all = Object.fromEntries(ROSTER.map(d => [d.id, new Fighter(d, 0, this)])); this.fighters = Object.values(this.all);
-    this.portraits = this.makePortraits(); if (gfx.light) this.arena.bake(this.renderer);
+    this.portraits = {}; this.goldPortraits = {}; this.makePortraits(); this.makeChest(); if (gfx.light) this.arena.bake(this.renderer);
     this.quality = 0; this.dprMax = Math.min(window.devicePixelRatio || 1, 1.75); this.dpr = gfx.light ? Math.min(1, Math.sqrt(300000 / (innerWidth * innerHeight))) : this.dprMax; this.slowT = 0;
     this.camPos = new THREE.Vector3(0, 3, 12); this.camLook = new THREE.Vector3(0, 1.4, 0); this.shift = new THREE.Vector2(); this.shiftTo = new THREE.Vector2(); this.camSnap = true;
     this.input = { keys: new Set(), jx: 0, jy: 0 };
@@ -36,15 +38,48 @@ class Game {
 
   // ---------- portraits rendus depuis les modèles 3D ----------
   makePortraits() {
-    const R = this.renderer, sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(26, 1, 0.1, 30), out = {}, v = new THREE.Vector3();
+    const R = this.renderer, sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(26, 1, 0.1, 30), v = new THREE.Vector3();
     sc.add(new THREE.HemisphereLight('#fff', '#a58ab0', 2.2)); const k = new THREE.DirectionalLight('#fff3dd', 2.8); k.position.set(2, 3, 4); sc.add(k); const r = new THREE.DirectionalLight('#ffb090', 2); r.position.set(-3, 2, -3); sc.add(r);
     R.setPixelRatio(1); R.setSize(256, 256, false);
     for (const f of this.fighters) {
       sc.background = new THREE.Color(f.def.bg); sc.add(f.root); f.reset(0, 0, 0.35); for (let i = 0; i < 30; i++) f.animate(0.05); f.expr = 'ready';
       f.root.updateMatrixWorld(true); f.m.J.hd.getWorldPosition(v); const big = { ogre: 4.0, toaster: 3.5, maitre: 3.35, poulpe: 3.9, bebe: 3.8, mamie: 3.3 }[f.id], dy = { ogre: 0.42, poulpe: 0.52, bebe: 0.5, toaster: 0.42, maitre: 0.36, mamie: 0.5 }[f.id];
-      cam.position.set(v.x + 0.5, v.y + dy + 0.15, v.z + big); cam.lookAt(v.x, v.y + dy, v.z); R.render(sc, cam); out[f.id] = R.domElement.toDataURL('image/jpeg', 0.88); this.scene.add(f.root);
+      cam.position.set(v.x + 0.5, v.y + dy + 0.15, v.z + big); cam.lookAt(v.x, v.y + dy, v.z); 
+      for (const out of [this.goldPortraits, this.portraits]) { f.setGold(out === this.goldPortraits); if (f.gold) sc.background.set('#7a4a12'); else sc.background.set(f.def.bg); R.render(sc, cam); out[f.id] = R.domElement.toDataURL('image/jpeg', 0.88); }
+      this.scene.add(f.root);
     }
-    return out;
+  }
+  face(f) { return (f.gold ? this.goldPortraits : this.portraits)[f.id]; }
+  look(id) { return (isGold(id) ? this.goldPortraits : this.portraits)[id]; }
+
+  // ---------- coffre ----------
+  makeChest() {
+    const mat = toon(), c = this.chest = buildChest(mat); c.root.visible = false; this.scene.add(c.root);
+    const g = coinGeo(); c.coins = Array.from({ length: 16 }, () => { const m = new THREE.Mesh(g, mat); m.visible = false; m.userData.v = new THREE.Vector3(); this.scene.add(m); return m; });
+  }
+  toChest() {
+    const r = openChest(); if (!r) { this.toMenu(); return; }
+    this.clearFight(); this.phase = 'chest'; this.phT = 0; this.paused = false; this.player = null; this.fighters = Object.values(this.all); this.hero = null; this.reward = r; this.beat = 0; this.camSnap = true;
+    this.chest.root.visible = true; this.chest.root.position.set(0, 5, 0); this.chest.root.rotation.set(0, -0.3, 0); this.chest.lid.rotation.x = 0; this.chest.coins.forEach(m => { m.visible = false; }); this.ui.chest();
+  }
+  chestStep(dt) {
+    const C = this.chest, R = C.root, t = this.phT, p = new THREE.Vector3(R.position.x, 1.1, R.position.z), OPEN = 1.6;
+    if (t < 0.4) R.position.y = 5 * (1 - (t / 0.4) ** 2); else R.position.y = t < OPEN ? Math.abs(Math.sin((t - 0.4) * 16)) * 0.09 * (t - 0.4) : 0;
+    if (this.beat === 0 && t >= 0.4) { this.beat = 1; this.fx.dust(R.position, 16, 5); this.fx.shake = 0.3; sfx('heavy'); }
+    if (this.beat === 1 && t >= 0.7) { this.beat = 2; sfx('rattle'); }
+    R.rotation.z = t > 0.6 && t < OPEN ? Math.sin(t * 46) * 0.05 * (t - 0.4) : 0;
+    if (this.beat === 2 && t >= OPEN) {
+      this.beat = 3; sfx('coins'); this.fx.ring(p, '#ffe26a', 4, 0.6); this.fx.spark(p, ['#ffffff', '#ffd23e', '#ffefa0'], 40, { v: 7, g: 6, up: 0.8, life: 0.9, s: 0.35 }); this.fx.light(p, '#ffd84a', 90, 0.7);
+      for (const m of C.coins) { m.visible = true; m.position.copy(p); m.userData.v.set(rand(-2.6, 2.6), rand(5, 8.5), rand(-0.4, 2.8)); }
+      if (!this.reward.skin) this.ui.loot(this.reward);
+    }
+    if (t > OPEN) C.lid.rotation.x = damp(C.lid.rotation.x, -1.9, 9, dt);
+    for (const m of C.coins) if (m.visible) { const v = m.userData.v; if (m.position.y <= 0.04 && v.y <= 0) { m.position.y = 0.04; m.rotation.set(0, 0, 0); continue; } v.y -= 17 * dt; m.position.addScaledVector(v, dt); m.rotation.x += 9 * dt; m.rotation.z += 6 * dt; if (m.position.y < 0.04) { m.position.y = 0.04; v.y = v.y < -3 ? -v.y * 0.35 : 0; v.x *= 0.5; v.z *= 0.5; } }
+    if (this.reward.skin) { // le héros doré jaillit du coffre
+      if (this.beat === 3 && t >= 2.3) { this.beat = 4; const f = this.hero = this.all[this.reward.skin]; f.reset(0, 0, 0.1); f.setGold(true); f.setState('win'); this.fx.explosion(p, '#ffd23e', 1.8, true); this.fx.column({ x: 0, z: 0 }, '#ffd84a', 1, 9, 0.9); sfx('jackpot'); this.ui.loot(this.reward); }
+      if (this.beat === 4) { const u = clamp((t - 2.3) / 0.7, 0, 1), k = this.w < this.h ? 0.75 : 1; this.hero.pos.set(1.05 * k * u, 0.8 * (1 - u) + Math.sin(u * Math.PI) * 1.9, 0.5 * u); R.position.x = damp(R.position.x, -1.25 * k, 6, dt); if (Math.random() < 0.12) this.fx.spark(this.hero.center(), ['#ffffff', '#ffd23e'], 6, { v: 3, life: 0.8, s: 0.3, r: 0.6 }); }
+    }
+    if (this.hero) { this.hero.t += dt; this.hero.st += dt; this.hero.animate(dt); }
   }
 
   resize() {
@@ -63,23 +98,24 @@ class Game {
 
   // ---------- menu ----------
   toMenu() {
-    this.clearFight(); this.phase = 'menu'; this.paused = false; this.fighters = Object.values(this.all); this.player = null; this.layoutMenu(); this.camSnap = true; this.ui.show('menu');
+    this.hideChest();    this.clearFight(); this.phase = 'menu'; this.paused = false; this.fighters = Object.values(this.all); this.player = null; this.layoutMenu(); this.camSnap = true; this.ui.show('menu');
   }
+  hideChest() { this.chest.root.visible = false; this.chest.coins.forEach(m => { m.visible = false; }); this.hero = null; }
   layoutMenu() {
     if (this.phase !== 'menu') return; const mine = this.teamIds.map(i => this.all[i]), rest = Object.values(this.all).filter(f => !mine.includes(f)), narrow = this.w < this.h;
     const sp = narrow ? 1.35 : 1.9; [mine[1], mine[0], mine[2]].forEach((f, i) => { f.team = 0; f.reset([0, -1, 1][i] * sp, [2.6, 1.6, 1.7][i], [0, 0.25, -0.25][i]); });
     rest.forEach((f, i) => { f.team = 1; f.reset([-0.5, -1, 1][i] * (narrow ? 1.75 : [2.1, 3.1, 3.0][i]), narrow ? -1.6 : [-1.1, 0.1, -0.2][i], [0, 0.18, -0.18][i]); });
-    for (const f of Object.values(this.all)) { f.root.visible = f.shadow.visible = true; for (let i = 0; i < 8; i++) f.animate(0.1); }
+    for (const f of Object.values(this.all)) { f.setGold(f.team === 0 && isGold(f.id)); f.root.visible = f.shadow.visible = true; for (let i = 0; i < 8; i++) f.animate(0.1); }
     this.tauntT = 1.5;
   }
   clearFight() { this.effects.forEach(e => e.dispose()); this.effects = []; this.projs.forEach(p => this.scene.remove(p.m)); this.projs = []; this.cine = null; this.hitstop = this.slow = 0; for (const f of Object.values(this.all)) { f.glowC = null; f.sMul = f.sTo = 1; } this.input.keys.clear(); this.input.jx = this.input.jy = 0; }
 
   // ---------- match ----------
   startMatch() {
-    this.clearFight(); store.set('lf-team', this.teamIds); store.set('lf-diff', this.diffKey); this.diff = DIFF[this.diffKey];
+    this.hideChest(); this.clearFight(); store.set('lf-team', this.teamIds); store.set('lf-diff', this.diffKey); this.diff = DIFF[this.diffKey];
     const A = this.teamIds.map(i => this.all[i]), B = Object.values(this.all).filter(f => !A.includes(f)); this.fighters = [...A, ...B];
     const z = [0, -3.2, 3.2];
-    this.fighters.forEach((f, i) => { f.team = i < 3 ? 0 : 1; f.reset((i < 3 ? -1 : 1) * (i % 3 ? 5.6 : 4.6), z[i % 3], i < 3 ? Math.PI / 2 : -Math.PI / 2); f.ai = new AI(f, this, i < 3 ? ALLY : this.diff); });
+    this.fighters.forEach((f, i) => { f.team = i < 3 ? 0 : 1; f.setGold(i < 3 && isGold(f.id)); f.reset((i < 3 ? -1 : 1) * (i % 3 ? 5.6 : 4.6), z[i % 3], i < 3 ? Math.PI / 2 : -Math.PI / 2); f.ai = new AI(f, this, i < 3 ? ALLY : this.diff); });
     this.player = A[0]; this.phase = 'intro'; this.phT = 0; this.paused = false; this.fightTime = 0; this.combo = { n: 0, t: 0, dmg: 0, best: 0 }; this.koCount = [0, 0]; this.swapT = 0; this.camSnap = true; this.ui.startHud(); initAudio();
     this.fighters.forEach((f, i) => { f.setState('taunt', 1.6 + (i % 3) * 0.15); });
   }
@@ -115,7 +151,7 @@ class Game {
     const MOVE = { z: 'up', w: 'up', arrowup: 'up', s: 'down', arrowdown: 'down', q: 'left', a: 'left', arrowleft: 'left', d: 'right', arrowright: 'right' };
     const ACT = { ' ': 'jump', j: 'punch', k: 'kick', l: 'special', u: 'super', shift: 'dodge' };
     addEventListener('keydown', e => {
-      if (this.phase === 'menu' || this.phase === 'end' || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase();
+      if (['menu', 'end', 'chest'].includes(this.phase) || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase();
       if (k === 'escape' || k === 'p') { if (!e.repeat) this.pause(!this.paused); e.preventDefault(); return; } if (this.paused) return;
       if (MOVE[k]) { this.input.keys.add(MOVE[k]); e.preventDefault(); } else if (k === 'tab') { e.preventDefault(); if (!e.repeat) this.swap(); } else if (ACT[k]) { e.preventDefault(); if (!e.repeat) this.act(ACT[k]); } else if (k === 'c' && !e.repeat) this.toggleCam();
     });
@@ -156,9 +192,11 @@ class Game {
   }
   logic(dt) {
     this.phT = (this.phT || 0) + dt;
+    if (Math.random() < 0.1) for (const f of this.fighters) if (f.gold && f.root.visible) this.fx.spark(f.center(), ['#fff6c0'], 1, { v: 0.5, r: f.r * 1.6, life: 0.7, s: 0.32 });
+    if (this.phase === 'chest') { this.chestStep(dt); return; }
     if (this.phase === 'menu') { for (const f of this.fighters) { f.t += dt; f.st += dt; f.animate(dt); } if ((this.tauntT -= dt) < 0) { this.tauntT = rand(1.4, 2.6); const f = this.fighters[(Math.random() * 6) | 0]; f.expr = 'happy'; f.setState('taunt', 1.5); setTimeout(() => { if (this.phase === 'menu') f.expr = 'ready'; }, 1500); } return; }
     if (this.phase === 'intro' && this.phT > 3.1) { this.phase = 'fight'; this.ui.fight(); sfx('gong'); this.fx.ring({ x: 0, y: 0, z: 0 }, '#ffe26a', 13, 0.8); this.camSnap = false; for (const f of this.fighters) if (f.state === 'taunt') f.setState('free'); }
-    if (this.phase === 'ending') { for (const f of this.fighters) if (f.team === this.winner && f.alive && f.state === 'free' && this.phT > 0.9) f.setState('win'); if (this.phT > 3.6) { this.phase = 'end'; this.ui.end(this.winner === 0); sfx(this.winner === 0 ? 'win' : 'lose'); } }
+    if (this.phase === 'ending') { for (const f of this.fighters) if (f.team === this.winner && f.alive && f.state === 'free' && this.phT > 0.9) f.setState('win'); if (this.phT > 3.6) { this.phase = 'end'; if (this.winner === 0) winChest(this.diffKey); this.ui.end(this.winner === 0); sfx(this.winner === 0 ? 'win' : 'lose'); } }
     if (this.phase === 'end') { for (const f of this.fighters) if (f.team === this.winner && f.alive && f.state === 'free') f.setState('win'); if (Math.random() < 0.09) { const c = new THREE.Vector3(rand(-9, 9), rand(6, 11), rand(-13, -5)); this.fx.spark(c, [['#ff5a3a', '#ffd23e'], ['#5fe0ff', '#ffffff'], ['#ff7eb0', '#ffe26a'], ['#7dff9a', '#ffffff']][(Math.random() * 4) | 0], 34, { v: 7, g: 4, life: 1.1, s: 0.42, drag: 1.4 }); } }
     this.step(dt);
   }
@@ -168,6 +206,8 @@ class Game {
     const P = new THREE.Vector3(), L = new THREE.Vector3(), narrow = this.w < this.h, t = this.time; let k = 5; this.shiftTo.set(0, 0);
     if (this.phase === 'menu') {
       const a = Math.sin(t * 0.22) * 0.16; P.set(Math.sin(a) * 11, 2.5 + Math.sin(t * 0.3) * 0.25, Math.cos(a) * (narrow ? 11.5 : 10.5)); L.set(0, 1.55, 0); this.shiftTo.set(narrow ? 0 : -0.2, narrow ? 0.02 : -0.02); k = 3; this.camYaw = 0;
+    } else if (this.phase === 'chest') {
+      const a = Math.sin(t * 0.5) * 0.12, d = narrow ? 8.2 : 6.4; P.set(Math.sin(a) * d, 2.7, Math.cos(a) * d); L.set(0, 1.05, 0); this.shiftTo.set(this.hero && !narrow ? -0.2 : 0, narrow ? 0.04 : this.hero ? 0.02 : 0.07); k = 4;
     } else if (this.cine) {
       const f = this.cine.f, u = this.cine.t / this.cine.dur, a = f.yaw + this.cine.side * (0.75 - u * 0.4), d = (3.9 - u * 0.7) * (f.id === 'ogre' ? 1.35 : 1) * (narrow ? 1.35 : 1), h = f.def.h * f.def.scale; P.set(f.pos.x + Math.sin(a) * d, h * 0.45 + 0.15, f.pos.z + Math.cos(a) * d); L.set(f.pos.x, h * 0.68, f.pos.z); k = 9;
     } else if (this.phase === 'intro' && this.phT < 2.4) {
@@ -186,7 +226,7 @@ class Game {
 
   // pendant un gros plan, masque ceux qui passent devant la caméra
   declutter() {
-    const c = this.cine; for (const f of this.fighters) { let vis = true; if (c && f !== c.f) { const ax = this.camPos.x - c.f.pos.x, az = this.camPos.z - c.f.pos.z, u = ((f.pos.x - c.f.pos.x) * ax + (f.pos.z - c.f.pos.z) * az) / (ax * ax + az * az || 1); vis = u < 0 || Math.hypot(f.pos.x - c.f.pos.x - ax * u, f.pos.z - c.f.pos.z - az * u) > 1.3 + f.r * 1.4; } f.root.visible = f.shadow.visible = vis; }
+    const c = this.cine; for (const f of this.fighters) { let vis = this.phase !== 'chest' || f === this.hero; if (c && f !== c.f) { const ax = this.camPos.x - c.f.pos.x, az = this.camPos.z - c.f.pos.z, u = ((f.pos.x - c.f.pos.x) * ax + (f.pos.z - c.f.pos.z) * az) / (ax * ax + az * az || 1); vis = u < 0 || Math.hypot(f.pos.x - c.f.pos.x - ax * u, f.pos.z - c.f.pos.z - az * u) > 1.3 + f.r * 1.4; } f.root.visible = f.shadow.visible = vis; }
   }
   frame(now) {
     const raw = Math.max(0, (now - this.last) / 1000); this.last = now; const real = Math.min(0.05, raw); this.adapt(raw);

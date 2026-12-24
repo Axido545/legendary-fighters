@@ -16,8 +16,10 @@
   <nav>
     <button class="btn big" data-go="play">JOUER</button>
     <button class="btn" data-go="team">CHOISIR SON ÉQUIPE</button>
+    <button class="btn" data-go="skins">SKINS OR</button>
     <button class="btn" data-go="controls">COMMANDES</button>
   </nav>
+  <div class="bank"><span class="purse"></span><button class="btn sm wait" data-go="chest" hidden></button></div>
   <button class="ic mute"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/><path class="x" d="M16.5 9.5l5 5m0-5l-5 5"/></svg></button>
 </section>
 
@@ -55,7 +57,20 @@
 
 <section id="end" class="screen" hidden>
   <h2></h2><p></p><dl id="stats"></dl>
-  <nav><button class="btn big" data-go="play">REVANCHE</button><button class="btn" data-go="team">CHANGER D'ÉQUIPE</button><button class="btn ghost" data-go="menu">MENU PRINCIPAL</button></nav>
+  <nav><button class="btn big" id="btn-chest" data-go="chest">OUVRIR LE COFFRE</button><button class="btn" id="btn-again" data-go="play">REVANCHE</button><button class="btn" data-go="team">CHANGER D'ÉQUIPE</button><button class="btn ghost" data-go="menu">MENU PRINCIPAL</button></nav>
+</section>
+
+<section id="chest" class="screen" hidden>
+  <div id="loot" role="status"></div>
+  <nav hidden><button class="btn big" id="btn-next" data-go="chest">COFFRE SUIVANT</button><button class="btn" id="btn-play" data-go="play">REJOUER</button><button class="btn" data-go="skins">SKINS OR</button><button class="btn ghost" data-go="menu">MENU PRINCIPAL</button></nav>
+</section>
+
+<section id="skins" class="screen panel" hidden>
+  <div class="sheet"><header><h2>Skins or</h2><span class="purse"></span></header>
+    <p>Gagne un combat pour recevoir un coffre. Il contient des pièces et, rarement, un skin or.</p>
+    <div id="golds"></div>
+    <p id="odds"></p>
+    <footer><button class="btn sm ghost" data-go="menu">RETOUR</button></footer></div>
 </section>
 
 <section id="controls" class="screen panel" role="dialog" aria-modal="true" aria-label="Commandes" hidden>

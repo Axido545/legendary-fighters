@@ -4,6 +4,7 @@ import { ROSTER, byId, DIFF } from './roster.js';
 import { sfx, toggleMute, isMuted } from './audio.js';
 import { clamp } from './util.js';
 import { gfx, setPref } from './gfx.js';
+import { bag, LOOT, SKIN_PRICE, buySkin, wearSkin, isGold } from './loot.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const el = (cls, html = '', tag = 'div') => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };
@@ -17,6 +18,7 @@ export class UI {
     addEventListener('touchstart', () => document.body.classList.add('touch'), { passive: true, once: true });
     const click = (s, f) => $$(s).forEach(b => b.addEventListener('click', () => { sfx('ui'); f(b); }));
     click('[data-go=play]', () => G.startMatch()); click('[data-go=team]', () => { if (G.phase !== 'menu') G.toMenu(); this.openTeam(); }); click('[data-go=menu]', () => G.toMenu());
+    click('[data-go=chest]', () => G.toChest()); click('[data-go=skins]', () => { if (G.phase !== 'menu') G.toMenu(); this.show('skins'); this.skins(); });
     click('[data-go=controls]', () => { $('#controls').hidden = false; $('#controls .close').focus(); }); click('#controls .close', () => { $('#controls').hidden = true; });
     click('[data-go=resume]', () => G.pause(false)); click('#btn-pause', () => G.pause(true)); click('#btn-cam', () => G.toggleCam());
     click('.mute', () => { toggleMute(); this.mute(); }); this.mute();
@@ -26,6 +28,8 @@ export class UI {
     // équipe
     $('#roster').append(...ROSTER.map(d => { const b = el('pick', `<img alt="" src="${G.portraits[d.id]}"><span>${d.short}</span><i></i>`, 'button'); b.type = 'button'; b.dataset.id = d.id; b.style.setProperty('--c', d.color); b.onclick = () => { sfx('ui'); this.toggle(d.id); }; b.onpointerenter = () => this.info(d.id); b.onfocus = () => this.info(d.id); return b; }));
     $('#diff').append(...Object.entries(DIFF).map(([k, d]) => { const b = el('', d.n, 'button'); b.type = 'button'; b.dataset.k = k; b.onclick = () => { sfx('ui'); G.diffKey = k; G.diff = d; this.team(); }; return b; }));
+    $('#golds').append(...ROSTER.map(d => { const b = el('gold', `<img alt="" src="${G.goldPortraits[d.id]}"><span>${d.short}</span><em></em>`, 'button'); b.type = 'button'; b.dataset.id = d.id; b.onclick = () => { if (bag.gold.includes(d.id)) { wearSkin(d.id); sfx('swap'); } else if (buySkin(d.id)) sfx('jackpot'); else return; this.skins(); G.layoutMenu(); }; return b; }));
+    $('#odds').textContent = 'Chance de skin or par coffre : ' + Object.entries(LOOT).map(([k, l]) => `${DIFF[k].n} ${Math.round(l.gold * 100)} %`).join(', ') + '.';
     // actions en combat
     $$('#acts button').forEach(b => { b.tabIndex = -1; b.addEventListener('pointerdown', e => { e.preventDefault(); b.classList.add('down'); const a = b.dataset.act; if (a === 'swap') G.swap(); else G.act(a); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, () => b.classList.remove('down')); b.addEventListener('contextmenu', e => e.preventDefault()); });
     this.stick();
@@ -33,19 +37,38 @@ export class UI {
     this.arrow = el('arrow'); $('#world').append(this.arrow);
   }
   mute() { $$('.mute').forEach(b => { b.classList.toggle('off', isMuted()); b.setAttribute('aria-label', isMuted() ? 'Activer le son' : 'Couper le son'); b.title = isMuted() ? 'Activer le son' : 'Couper le son'; }); }
-  show(id) { for (const s of ['menu', 'team', 'pause', 'end', 'hud', 'controls']) $('#' + s).hidden = s !== id; document.activeElement?.blur?.(); }
+  show(id) { for (const s of ['menu', 'team', 'pause', 'end', 'hud', 'controls', 'chest', 'skins']) $('#' + s).hidden = s !== id; this.bank(); document.activeElement?.blur?.(); }
+
+  // ---------- pièces, coffres et skins ----------
+  bank() {
+    const n = bag.chests.length; $$('.purse').forEach(e => { e.innerHTML = `<i class="coin"></i>${bag.coins.toLocaleString('fr-FR')}<small>pièces</small>`; });
+    $('.wait').hidden = !n; $('.wait').textContent = n > 1 ? `OUVRIR ${n} COFFRES` : 'OUVRIR 1 COFFRE';
+  }
+  skins() {
+    this.bank(); $$('.gold').forEach(b => {
+      const id = b.dataset.id, own = bag.gold.includes(id), on = isGold(id), d = byId[id]; b.classList.toggle('own', own); b.classList.toggle('on', on); b.disabled = !own && bag.coins < SKIN_PRICE;
+      b.querySelector('em').innerHTML = on ? 'Porté' : own ? 'Mettre' : `<i class="coin"></i>${SKIN_PRICE.toLocaleString('fr-FR')}`;
+      if (own) b.setAttribute('aria-pressed', on); else b.removeAttribute('aria-pressed'); b.setAttribute('aria-label', own ? `Skin or de ${d.name}` : `Débloquer le skin or de ${d.name} pour ${SKIN_PRICE} pièces`);
+    });
+  }
+  chest() { this.show('chest'); $('#loot').innerHTML = ''; $('#chest nav').hidden = true; $('#chest').classList.remove('skin'); }
+  loot(r) {
+    const n = bag.chests.length, d = r.skin && byId[r.skin]; this.bank();
+    $('#loot').innerHTML = (d ? `<h2>SKIN OR !</h2><strong>${d.name}</strong>` : '') + `<p class="won"><i class="coin"></i>+${r.coins} pièces</p><small>Tu as ${bag.coins.toLocaleString('fr-FR')} pièces${d ? '. Le skin est déjà équipé.' : '.'}</small>`;
+    $('#chest').classList.toggle('skin', !!d); $('#btn-next').hidden = !n; $('#btn-play').classList.toggle('big', !n); $('#chest nav').hidden = false;
+  }
 
   // ---------- choix d'équipe ----------
   openTeam() { this.sel = [...this.G.teamIds]; this.show('team'); this.info(this.sel[0]); this.team(); }
   toggle(id) { const i = this.sel.indexOf(id); if (i >= 0) this.sel.splice(i, 1); else { if (this.sel.length >= 3) this.sel.shift(); this.sel.push(id); } this.info(id); this.team(); if (this.sel.length === 3) { this.G.teamIds = [...this.sel]; this.G.layoutMenu(); } }
   team() {
-    const n = this.sel.length; $$('.pick').forEach(b => { const i = this.sel.indexOf(b.dataset.id); b.classList.toggle('on', i >= 0); b.setAttribute('aria-pressed', i >= 0); b.querySelector('i').textContent = i >= 0 ? i + 1 : ''; });
+    const n = this.sel.length; $$('.pick').forEach(b => { b.querySelector('img').src = this.G.look(b.dataset.id); const i = this.sel.indexOf(b.dataset.id); b.classList.toggle('on', i >= 0); b.setAttribute('aria-pressed', i >= 0); b.querySelector('i').textContent = i >= 0 ? i + 1 : ''; });
     $('#go').disabled = n !== 3; $('#hint').textContent = n === 3 ? 'Les trois autres seront tes adversaires.' : `Encore ${3 - n} combattant${3 - n > 1 ? 's' : ''} à choisir.`;
     $$('#diff button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === this.G.diffKey));
   }
   info(id) {
-    const d = byId[id]; if (this.infoId === id) return; this.infoId = id;
-    $('#info').innerHTML = `<img alt="" src="${this.G.portraits[id]}"><div><h3>${d.name}</h3><b>${d.style}</b><p>${d.desc}</p></div><dl>${STAT.map((s, i) => `<div><dt>${s}</dt><dd>${[1, 2, 3, 4, 5].map(k => `<i class="${k <= d.stats[i] ? 'f' : ''}"></i>`).join('')}</dd></div>`).join('')}</dl><ul><li><kbd>J</kbd>${d.j[0].n}</li><li><kbd>K</kbd>${d.k.n}</li><li><kbd>L</kbd>${d.l.n}</li><li class="sup"><kbd>U</kbd>${d.u.n}</li></ul>`;
+    const d = byId[id], key = id + isGold(id); if (this.infoId === key) return; this.infoId = key;
+    $('#info').innerHTML = `<img alt="" src="${this.G.look(id)}"><div><h3>${d.name}</h3><b>${d.style}</b><p>${d.desc}</p></div><dl>${STAT.map((s, i) => `<div><dt>${s}</dt><dd>${[1, 2, 3, 4, 5].map(k => `<i class="${k <= d.stats[i] ? 'f' : ''}"></i>`).join('')}</dd></div>`).join('')}</dl><ul><li><kbd>J</kbd>${d.j[0].n}</li><li><kbd>K</kbd>${d.k.n}</li><li><kbd>L</kbd>${d.l.n}</li><li class="sup"><kbd>U</kbd>${d.u.n}</li></ul>`;
     $('#info').style.setProperty('--c', d.color);
   }
 
@@ -53,7 +76,7 @@ export class UI {
   startHud() {
     const G = this.G; this.show('hud'); this.cards.clear(); this.heads.forEach(h => h.e.remove()); this.heads.clear(); $('#msg').innerHTML = ''; $('#cut').className = ''; $('#combo').className = '';
     for (const t of [0, 1]) { const box = $(t ? '#tb' : '#ta'); box.innerHTML = ''; for (const f of G.allies(t)) {
-      const c = el('card', `<span class="face"><img alt="" src="${G.portraits[f.id]}"><em>KO</em></span><span class="nfo"><span class="nm">${f.def.short}</span><span class="hp"><i class="gh"></i><i class="v"></i></span><span class="en"><i></i></span></span>`, t ? 'div' : 'button'); if (!t) { c.type = 'button'; c.tabIndex = -1; c.setAttribute('aria-label', 'Contrôler ' + f.def.name); c.addEventListener('pointerdown', e => { e.preventDefault(); G.swap(f); }); }
+      const c = el('card', `<span class="face"><img alt="" src="${G.face(f)}"><em>KO</em></span><span class="nfo"><span class="nm">${f.def.short}</span><span class="hp"><i class="gh"></i><i class="v"></i></span><span class="en"><i></i></span></span>`, t ? 'div' : 'button'); if (!t) { c.type = 'button'; c.tabIndex = -1; c.setAttribute('aria-label', 'Contrôler ' + f.def.name); c.addEventListener('pointerdown', e => { e.preventDefault(); G.swap(f); }); }
       c.style.setProperty('--c', f.def.color); box.append(c); this.cards.set(f, { c, v: c.querySelector('.v'), gh: c.querySelector('.gh'), en: c.querySelector('.en i'), g: 1, hp: -1, e: -1 });
       const h = el('head t' + t, '<i><b></b></i>'); $('#world').append(h); this.heads.set(f, { e: h, b: h.querySelector('b'), hp: -1 }); } }
     this.floats.forEach(f => { f.t = 9; f.e.style.opacity = 0; }); this.setPlayer(); this.kos();
@@ -65,15 +88,16 @@ export class UI {
   fight() { this.msg('COMBAT !', 'huge', 1.3); }
   msg(t, cls, dur) { const m = el('m ' + cls); m.textContent = t; $('#msg').replaceChildren(m); clearTimeout(this.mt); this.mt = setTimeout(() => m.remove(), dur * 1000); }
   toast(t) { const m = $('#toast'); m.textContent = t; m.classList.remove('on'); void m.offsetWidth; m.classList.add('on'); }
-  banner(f) { const c = $('#cut'); c.innerHTML = `<img alt="" src="${this.G.portraits[f.id]}"><div><small>${f.def.name}</small><strong>${f.def.u.n}</strong></div>`; c.style.setProperty('--c', f.def.color); c.className = ''; void c.offsetWidth; c.className = 'on' + (f.team ? ' r' : ''); }
+  banner(f) { const c = $('#cut'); c.innerHTML = `<img alt="" src="${this.G.face(f)}"><div><small>${f.def.name}</small><strong>${f.def.u.n}</strong></div>`; c.style.setProperty('--c', f.def.color); c.className = ''; void c.offsetWidth; c.className = 'on' + (f.team ? ' r' : ''); }
   combo(n, dmg) { const c = $('#combo'); if (!n) { c.className = ''; return; } c.innerHTML = `<b>${n}</b> coups<small>${dmg} dégâts</small>`; c.className = ''; void c.offsetWidth; c.className = 'on'; }
   deny(a) { const b = $(`#acts [data-act=${a}]`); b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); }
   float(f, t, cls) { const o = this.floats[this.fi]; this.fi = (this.fi + 1) % this.floats.length; o.t = 0; o.x = f.pos.x + (Math.random() - 0.5) * 0.9; o.y = f.pos.y + f.def.h * 0.85 * f.sMul; o.z = f.pos.z; o.e.textContent = t; o.e.className = 'float ' + cls; }
   pause(on) { $('#pause').hidden = !on; if (!on) { $('#controls').hidden = true; document.activeElement?.blur?.(); } }
   end(win) {
     const G = this.G, s = Math.round(G.fightTime), mvp = [...G.allies(0)].sort((a, b) => b.dealt - a.dealt)[0]; this.show('end'); $('#end').className = 'screen ' + (win ? 'win' : 'lose'); $('#end h2').textContent = win ? 'VICTOIRE' : 'DÉFAITE';
-    $('#end p').textContent = win ? 'Les trois adversaires sont au tapis. Quelle équipe !' : 'Ton équipe est au tapis… mais personne ne reste par terre bien longtemps.';
-    $('#stats').innerHTML = `<div><dt>Durée</dt><dd>${(s / 60) | 0}:${String(s % 60).padStart(2, '0')}</dd></div><div><dt>KO</dt><dd>${G.koCount[0]} – ${G.koCount[1]}</dd></div><div><dt>Meilleur combo</dt><dd>${G.combo.best}</dd></div><div class="mvp"><img alt="" src="${G.portraits[mvp.id]}"><span><dt>Plus gros cogneur</dt><dd>${mvp.def.short}</dd><small>${mvp.dealt} dégâts</small></span></div>`;
+    $('#btn-chest').hidden = !win; $('#btn-again').classList.toggle('big', !win);
+    $('#end p').textContent = win ? 'Adversaires au tapis : tu gagnes un coffre !' : 'Ton équipe est au tapis… mais personne ne reste par terre bien longtemps.';
+    $('#stats').innerHTML = `<div><dt>Durée</dt><dd>${(s / 60) | 0}:${String(s % 60).padStart(2, '0')}</dd></div><div><dt>KO</dt><dd>${G.koCount[0]} – ${G.koCount[1]}</dd></div><div><dt>Meilleur combo</dt><dd>${G.combo.best}</dd></div><div class="mvp"><img alt="" src="${G.face(mvp)}"><span><dt>Plus gros cogneur</dt><dd>${mvp.def.short}</dd><small>${mvp.dealt} dégâts</small></span></div>`;
   }
 
   // ---------- joystick tactile ----------

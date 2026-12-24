@@ -46,6 +46,9 @@ const S = {
   swap: () => { tone('triangle', 500, 760, 0.08, 0.25); tone('triangle', 760, 1140, 0.1, 0.25, 0.07); },
   ready: () => { [660, 880, 1175].forEach((f, i) => tone('triangle', f, f, 0.16, 0.2, i * 0.07)); },
   win: () => { [392, 523, 659, 784, 1046].forEach((f, i) => tone('triangle', f, f, 0.35, 0.28, i * 0.12)); },
+  coins: () => { for (let i = 0; i < 9; i++) tone('triangle', r(1500, 2500), r(1500, 2500), 0.12, 0.16, i * 0.07); },
+  rattle: () => { for (let i = 0; i < 4; i++) { noise(0.06, 900, 400, 0.35, 1.2, i * 0.12); tone('triangle', 190, 120, 0.06, 0.25, i * 0.12); } },
+  jackpot: () => { [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => tone('triangle', f, f, 0.4, 0.26, i * 0.09)); },
   lose: () => { [392, 349, 294, 220].forEach((f, i) => tone('triangle', f, f * 0.97, 0.45, 0.28, i * 0.2)); },
 };
 function gong(v, f) { for (const [k, a, d] of [[1, 0.5, 2.4], [1.48, 0.3, 1.9], [2.09, 0.24, 1.5], [2.74, 0.16, 1.1], [3.9, 0.1, 0.8]]) tone('sine', f * k, f * k * 0.985, d, a * v); noise(0.25, 1200, 300, 0.35 * v, 0.7); }
