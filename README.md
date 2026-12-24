@@ -17,5 +17,6 @@ Le code est dans `src/`. Après une modification : `npm install` (la première f
 | `powers.js` | projectiles et super attaques |
 | `ai.js` | alliés et ennemis |
 | `arena.js`, `fx.js`, `audio.js` | décor, effets, bruitages |
+| `loot.js` | coffres, pièces, skins or : gains, chances et prix |
 | `gfx.js` | mode léger pour les machines sans carte 3D |
 | `main.js`, `ui.js`, `style.css`, `template.html` | match, caméra, contrôles, menus |
