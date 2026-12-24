@@ -62,7 +62,7 @@
 
 <section id="chest" class="screen" hidden>
   <div id="loot" role="status"></div>
-  <nav hidden><button class="btn big" id="btn-next" data-go="chest">COFFRE SUIVANT</button><button class="btn" id="btn-play" data-go="play">REJOUER</button><button class="btn" data-go="skins">SKINS OR</button><button class="btn ghost" data-go="menu">MENU PRINCIPAL</button></nav>
+  <nav hidden><button class="btn big" id="btn-next" data-go="chest">COFFRE SUIVANT</button><button class="btn" id="btn-all" data-go="chests">TOUT OUVRIR</button><button class="btn" id="btn-play" data-go="play">REJOUER</button><button class="btn" data-go="skins">SKINS OR</button><button class="btn ghost" data-go="menu">MENU PRINCIPAL</button></nav>
 </section>
 
 <section id="skins" class="screen panel" hidden>
@@ -70,7 +70,8 @@
     <p>Gagne un combat pour recevoir un coffre. Il contient des pièces et, rarement, un skin or.</p>
     <div id="golds"></div>
     <p id="odds"></p>
-    <footer><button class="btn sm ghost" data-go="menu">RETOUR</button></footer></div>
+    <form id="code"><label for="code-in">Code secret</label><input id="code-in" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"><button class="btn sm">VALIDER</button><p id="code-msg" role="status"></p></form>
+    <footer><button class="btn sm ghost" data-go="menu">RETOUR</button><button class="btn sm wait" data-go="chest" hidden></button></footer></div>
 </section>
 
 <section id="controls" class="screen panel" role="dialog" aria-modal="true" aria-label="Commandes" hidden>

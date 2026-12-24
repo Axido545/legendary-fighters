@@ -10,7 +10,7 @@ import { ROSTER, DEFAULT_TEAM, DIFF, ALLY } from './roster.js';
 import { sfx, initAudio } from './audio.js';
 import { gfx, rememberSlow } from './gfx.js';
 import { buildChest, coinGeo, toon } from './models.js';
-import { isGold, winChest, openChest } from './loot.js';
+import { isGold, winChest, openChest, openAll } from './loot.js';
 import { damp, dist2, clamp, rand, angDiff } from './util.js';
 
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* stockage indisponible */ } } };
@@ -57,8 +57,8 @@ class Game {
     const mat = toon(), c = this.chest = buildChest(mat); c.root.visible = false; this.scene.add(c.root);
     const g = coinGeo(); c.coins = Array.from({ length: 16 }, () => { const m = new THREE.Mesh(g, mat); m.visible = false; m.userData.v = new THREE.Vector3(); this.scene.add(m); return m; });
   }
-  toChest() {
-    const r = openChest(); if (!r) { this.toMenu(); return; }
+  toChest(all) {
+    const r = all ? openAll() : openChest(); if (!r) { this.toMenu(); return; }
     this.clearFight(); this.phase = 'chest'; this.phT = 0; this.paused = false; this.player = null; this.fighters = Object.values(this.all); this.hero = null; this.reward = r; this.beat = 0; this.camSnap = true;
     this.chest.root.visible = true; this.chest.root.position.set(0, 5, 0); this.chest.root.rotation.set(0, -0.3, 0); this.chest.lid.rotation.x = 0; this.chest.coins.forEach(m => { m.visible = false; }); this.ui.chest();
   }

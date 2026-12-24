@@ -4,7 +4,7 @@ import { ROSTER, byId, DIFF } from './roster.js';
 import { sfx, toggleMute, isMuted } from './audio.js';
 import { clamp } from './util.js';
 import { gfx, setPref } from './gfx.js';
-import { bag, LOOT, SKIN_PRICE, buySkin, wearSkin, isGold } from './loot.js';
+import { bag, LOOT, SKIN_PRICE, buySkin, wearSkin, isGold, useCode } from './loot.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const el = (cls, html = '', tag = 'div') => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };
@@ -18,7 +18,12 @@ export class UI {
     addEventListener('touchstart', () => document.body.classList.add('touch'), { passive: true, once: true });
     const click = (s, f) => $$(s).forEach(b => b.addEventListener('click', () => { sfx('ui'); f(b); }));
     click('[data-go=play]', () => G.startMatch()); click('[data-go=team]', () => { if (G.phase !== 'menu') G.toMenu(); this.openTeam(); }); click('[data-go=menu]', () => G.toMenu());
-    click('[data-go=chest]', () => G.toChest()); click('[data-go=skins]', () => { if (G.phase !== 'menu') G.toMenu(); this.show('skins'); this.skins(); });
+    click('[data-go=chest]', () => G.toChest()); click('[data-go=chests]', () => G.toChest(true)); click('[data-go=skins]', () => { if (G.phase !== 'menu') G.toMenu(); this.show('skins'); $('#code-msg').textContent = ''; $('#code-in').value = ''; this.skins(); });
+    $('#code').addEventListener('submit', e => {
+      e.preventDefault(); const i = $('#code-in'), m = $('#code-msg'); if (!i.value.trim()) { i.focus(); return; }
+      const r = useCode(i.value); m.className = r.ok ? 'ok' : 'ko'; m.textContent = r.ok ? 'Code accepté : ' + (r.coins ? `+${r.coins.toLocaleString('fr-FR')} pièces !` : `+${r.chests} coffres !`) : r.why === 'used' ? 'Tu as déjà utilisé ce code sur cet appareil.' : 'Ce code n’existe pas. Vérifie l’orthographe.';
+      sfx(r.ok ? 'jackpot' : 'ui'); if (r.ok) { i.value = ''; i.blur(); } this.skins();
+    });
     click('[data-go=controls]', () => { $('#controls').hidden = false; $('#controls .close').focus(); }); click('#controls .close', () => { $('#controls').hidden = true; });
     click('[data-go=resume]', () => G.pause(false)); click('#btn-pause', () => G.pause(true)); click('#btn-cam', () => G.toggleCam());
     click('.mute', () => { toggleMute(); this.mute(); }); this.mute();
@@ -41,8 +46,8 @@ export class UI {
 
   // ---------- pièces, coffres et skins ----------
   bank() {
-    const n = bag.chests.length; $$('.purse').forEach(e => { e.innerHTML = `<i class="coin"></i>${bag.coins.toLocaleString('fr-FR')}<small>pièces</small>`; });
-    $('.wait').hidden = !n; $('.wait').textContent = n > 1 ? `OUVRIR ${n} COFFRES` : 'OUVRIR 1 COFFRE';
+    const n = bag.chests.length; $$('.purse').forEach(e => { e.innerHTML = `<i class="coin"></i>${bag.coins.toLocaleString('fr-FR', bag.coins > 99999 && e.closest('.bank') ? { notation: 'compact' } : {})}<small>pièces</small>`; });
+    $$('.wait').forEach(b => { b.hidden = !n; b.textContent = n > 1 ? `OUVRIR ${n} COFFRES` : 'OUVRIR 1 COFFRE'; });
   }
   skins() {
     this.bank(); $$('.gold').forEach(b => {
@@ -54,8 +59,8 @@ export class UI {
   chest() { this.show('chest'); $('#loot').innerHTML = ''; $('#chest nav').hidden = true; $('#chest').classList.remove('skin'); }
   loot(r) {
     const n = bag.chests.length, d = r.skin && byId[r.skin]; this.bank();
-    $('#loot').innerHTML = (d ? `<h2>SKIN OR !</h2><strong>${d.name}</strong>` : '') + `<p class="won"><i class="coin"></i>+${r.coins} pièces</p><small>Tu as ${bag.coins.toLocaleString('fr-FR')} pièces${d ? '. Le skin est déjà équipé.' : '.'}</small>`;
-    $('#chest').classList.toggle('skin', !!d); $('#btn-next').hidden = !n; $('#btn-play').classList.toggle('big', !n); $('#chest nav').hidden = false;
+    $('#loot').innerHTML = (d ? (r.skins?.length > 1 ? `<h2>${r.skins.length} SKINS OR !</h2><strong>${r.skins.map(i => byId[i].short).join(', ')}</strong>` : `<h2>SKIN OR !</h2><strong>${d.name}</strong>`) : '') + `<p class="won"><i class="coin"></i>+${r.coins.toLocaleString('fr-FR')} pièces</p><small>${r.n > 1 ? `${r.n} coffres ouverts. ` : ''}Tu as ${bag.coins.toLocaleString('fr-FR')} pièces${d ? (r.skins?.length > 1 ? '. Les skins sont déjà équipés.' : '. Le skin est déjà équipé.') : '.'}</small>`;
+    $('#chest').classList.toggle('skin', !!d); $('#btn-next').hidden = !n; $('#btn-all').hidden = n < 2; $('#btn-all').textContent = `TOUT OUVRIR (${n})`; $('#btn-play').classList.toggle('big', !n); $('#chest nav').hidden = false;
   }
 
   // ---------- choix d'équipe ----------
