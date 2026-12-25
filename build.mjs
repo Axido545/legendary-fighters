@@ -9,3 +9,4 @@ const [js, css] = await Promise.all([
 const html = readFileSync('src/template.html', 'utf8').replace('/*CSS*/', () => css.outputFiles[0].text).replace('/*JS*/', () => js.outputFiles[0].text);
 writeFileSync('index.html', html);
 console.log(`index.html : ${(html.length / 1024).toFixed(0)} Ko`);
+process.exit(0);
