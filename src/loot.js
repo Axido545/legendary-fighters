@@ -1,6 +1,6 @@
 // Coffres, pièces, skins, pass et trophées : tirage des récompenses et sauvegarde sur l'appareil.
 import { byId, ROSTER } from './roster.js';
-import { SKINS, PASS_SKINS } from './skins.js';
+import { SKINS, SHOP, PASS_SKINS } from './skins.js';
 
 export const SKIN_PRICE = 1000;
 // par difficulté : pièces gagnées (min, max) et chance de trouver un skin or
@@ -9,6 +9,13 @@ export const LOOT = {
   normal: { min: 60, max: 110, gold: 0.08 },
   difficile: { min: 100, max: 180, gold: 0.12 },
 };
+// coffres spéciaux : prix, pièces gagnées à coup sûr et chance (en %) de trouver un skin de chaque rareté ; bonus : chance d'en gagner un après une victoire
+export const BOXES = {
+  epique: { n: 'Coffre Épique', price: 5000, min: 500, max: 1500, bonus: 0.1, odds: { rare: 30, epique: 12, legendaire: 4, mythique: 1 } },
+  mythique: { n: 'Coffre Mythique', price: 25000, min: 3000, max: 8000, bonus: 0.02, odds: { rare: 20, epique: 35, legendaire: 25, mythique: 5 } },
+};
+// pièces reçues quand tous les skins de la rareté tirée sont déjà trouvés
+const DUP = { rare: 1500, epique: 3000, legendaire: 6000, mythique: 50000 };
 // codes secrets, utilisables une fois par appareil (majuscules et minuscules acceptées)
 export const CODES = { kahil: { coins: 1000000 }, aylan: { chests: 100 }, maman: { pass: true }, pass: { pass: true }, ali: { pass: true }, 67: { chests: 1000 }, 2027: { chests: 1000000 }, 2026: { cups: 1000000 }, piece: { inf: true }, win: { rich: true } };
 // trophées : 10 par partie terminée, et 10 coffres chaque fois qu'on passe un nouveau millier
@@ -36,7 +43,7 @@ function load() {
   if (b.wear) { for (const i in b.wear) if (Object.hasOwn(byId, i) && (b.wear[i] === 'or' ? gold.includes(i) : skins.includes(b.wear[i]) && SKINS[b.wear[i]].f === i)) wear[i] = b.wear[i]; } else for (const i of ids(b.on)) if (gold.includes(i)) wear[i] = 'or';
   // avancement d'un pass ; avant la voie dorée, les coffres gratuits étaient donnés aussitôt
   const prog = (o, len) => { const pass = Math.min(len, int(o.pass)), got = a => [...new Set(a)].filter(n => Number.isInteger(n) && n > 0 && n <= pass); return { pass, plus: o.plus === true, season: int(o.season) || 1, gf: Array.isArray(o.gf) ? got(o.gf) : Array.from({ length: pass }, (_, i) => i + 1), gp: Array.isArray(o.gp) ? got(o.gp) : [] }; };
-  return { coins: int(b.coins), cups: int(b.cups), gold, skins, wear, chests: count(b.chests), ...prog(b, PASSES.s.len), gal: prog(b.gal || {}, PASSES.g.len), inf: b.inf === true, rich: b.rich === true,
+  return { coins: int(b.coins), cups: int(b.cups), gold, skins, wear, chests: count(b.chests), ...prog(b, PASSES.s.len), gal: prog(b.gal || {}, PASSES.g.len), box: { epique: int(b.box?.epique), mythique: int(b.box?.mythique) }, inf: b.inf === true, rich: b.rich === true,
     // les codes qui finissent le pass resservent une fois à l'arrivée du Pass Galaxie
     codes: Array.isArray(b.codes) ? b.codes.filter(k => Object.hasOwn(CODES, k) && (b.gal || !CODES[k].pass)) : [] };
 }
@@ -46,7 +53,7 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(bag)); } cat
 // pièces infinies (code WIN) : tout est achetable et rien n'est retiré
 export const canPay = p => bag.rich || bag.coins >= p;
 const pay = p => { if (!bag.rich) bag.coins -= p; };
-export const chestCount = () => bag.chests.facile + bag.chests.normal + bag.chests.difficile;
+export const chestCount = () => bag.chests.facile + bag.chests.normal + bag.chests.difficile + bag.box.epique + bag.box.mythique;
 // ---------- skins : clé 'or' ou identifiant de skins.js ----------
 export const skinOf = f => bag.wear[f] || null;
 export const owns = (f, key) => key === 'or' ? bag.gold.includes(f) : bag.skins.includes(key);
@@ -75,24 +82,37 @@ export function newSeason(k) { if (!seasonOver(k)) return false; const o = prog(
 // fin de partie : coffre de victoire, puis trophées et case de pass (gagné ou perdu)
 export function finishMatch(win, diff) {
   const g = { win: win ? 1 : 0, levels: [], cups: CUPS, tier: addCups(CUPS) }; if (win) bag.chests[diff]++;
+  if (win) for (const t of ['mythique', 'epique']) if (!g.box && Math.random() < BOXES[t].bonus) { bag.box[t]++; g.box = t; }
   if (bag.inf && !g.tier) { bag.chests.normal += CUP_CHESTS; g.tier = CUP_CHESTS; } // trophées infinis : le palier est atteint à chaque partie
   for (const k in PASSES) if (prog(k).pass < PASSES[k].len) g.levels.push([PASSES[k].n, ++prog(k).pass]);
   save(); return g;
 }
 // ajoute des trophées et range les coffres des milliers franchis ; renvoie leur nombre
 function addCups(n) { const a = Math.floor(bag.cups / CUP_STEP); bag.cups += n; const c = (Math.floor(bag.cups / CUP_STEP) - a) * CUP_CHESTS; bag.chests.normal += c; return c; }
+// contenu d'un coffre spécial : des pièces, et peut-être un skin de la boutique (ceux des pass restent exclusifs)
+function drawBox(t, rnd = Math.random) {
+  const B = BOXES[t], r = { tier: t, coins: B.min + Math.floor(rnd() * (B.max - B.min + 1)), skin: null }; let x = rnd() * 100;
+  for (const q in B.odds) {
+    if ((x -= B.odds[q]) >= 0) continue; const left = SHOP.filter(s => s.rar === q && !bag.skins.includes(s.id));
+    if (left.length) { const s = left[Math.floor(rnd() * left.length)]; unlock(s.f, s.id); r.skin = s.f; r.key = s.id; } else { r.dup = q; r.coins += DUP[q]; } break;
+  }
+  bag.coins += r.coins; return r;
+}
+export function buyBox(t, rnd) { if (!canPay(BOXES[t].price)) return null; pay(BOXES[t].price); const r = drawBox(t, rnd); save(); return r; }
 // retire un coffre et enregistre aussitôt son contenu, même si l'animation est interrompue
 export function openChest(rnd = Math.random, keep = true) {
+  for (const t of ['mythique', 'epique']) if (bag.box[t]) { bag.box[t]--; const r = drawBox(t, rnd); if (keep) save(); return r; }
   const k = ['difficile', 'normal', 'facile'].find(d => bag.chests[d]); if (!k) return null; bag.chests[k]--;
   const L = LOOT[k], coins = L.min + Math.floor(rnd() * (L.max - L.min + 1)), left = ROSTER.filter(r => !bag.gold.includes(r.id));
   const skin = left.length && rnd() < L.gold ? left[Math.floor(rnd() * left.length)].id : null;
-  bag.coins += coins; if (skin) unlock(skin); if (keep) save(); return { coins, skin };
+  bag.coins += coins; if (skin) unlock(skin); if (keep) save(); return { coins, skin, key: 'or' };
 }
 // ouvre tous les coffres d'un coup et additionne les gains
 export function openAll() {
   const out = { coins: 0, skins: [], n: chestCount() }, left = ROSTER.map(r => r.id).filter(i => !bag.gold.includes(i));
-  for (const k in bag.chests) { const L = LOOT[k], w = L.max - L.min + 1; for (let i = bag.chests[k]; i > 0; i--) { out.coins += L.min + Math.floor(Math.random() * w); if (left.length && Math.random() < L.gold) { const id = left.splice(Math.floor(Math.random() * left.length), 1)[0]; unlock(id); out.skins.push(id); } } bag.chests[k] = 0; } bag.coins += out.coins;
-  save(); return out.n ? { ...out, skin: out.skins[0] || null } : null;
+  for (const t in bag.box) for (; bag.box[t] > 0; bag.box[t]--) { const r = drawBox(t); out.coins += r.coins; bag.coins -= r.coins; if (r.skin) out.skins.push({ f: r.skin, key: r.key }); }
+  for (const k in bag.chests) { const L = LOOT[k], w = L.max - L.min + 1; for (let i = bag.chests[k]; i > 0; i--) { out.coins += L.min + Math.floor(Math.random() * w); if (left.length && Math.random() < L.gold) { const id = left.splice(Math.floor(Math.random() * left.length), 1)[0]; unlock(id); out.skins.push({ f: id, key: 'or' }); } } bag.chests[k] = 0; } bag.coins += out.coins;
+  save(); return out.n ? { ...out, skin: out.skins[0]?.f || null, key: out.skins[0]?.key } : null;
 }
 export function useCode(text) {
   const k = text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^[.\s]+|[.\s]+$/g, '').replace(/^pieces$/, 'piece'); if (!Object.hasOwn(CODES, k)) return { ok: false, why: 'unknown' }; if (bag.codes.includes(k)) return { ok: false, why: 'used' };

@@ -4,7 +4,7 @@ import { ROSTER, byId, DIFF } from './roster.js';
 import { sfx, toggleMute, isMuted, isMusicOn, setMusicOn } from './audio.js';
 import { clamp } from './util.js';
 import { gfx, setPref } from './gfx.js';
-import { bag, canPay, LOOT, priceOf, buySkin, wearSkin, skinOf, owns, useCode, PASSES, prog, reward, canClaim, waiting, claim, claimAll, buyPlus, seasonOver, newSeason, chestCount, CUP_STEP, CUP_CHESTS } from './loot.js';
+import { bag, canPay, BOXES, buyBox, LOOT, priceOf, buySkin, wearSkin, skinOf, owns, useCode, PASSES, prog, reward, canClaim, waiting, claim, claimAll, buyPlus, seasonOver, newSeason, chestCount, CUP_STEP, CUP_CHESTS } from './loot.js';
 import { SKINS, SHOP, PASS_SKINS, RARITY } from './skins.js';
 import { MAP_NAMES } from './maps.js';
 
@@ -12,6 +12,7 @@ const fr = n => n.toLocaleString('fr-FR'), short = n => n.toLocaleString('fr-FR'
 const boxes = n => { const s = short(n); return s + (/M/.test(s) ? ' DE' : '') + ' COFFRES'; };
 const CUP = '<svg class="cup" viewBox="0 0 32 30" aria-hidden="true"><path d="M8 5H3c0 7 3 10 7 11M24 5h5c0 7-3 10-7 11" fill="none" stroke="#ffc93c" stroke-width="3"/><path d="M8 2h16v9a8 8 0 0 1-16 0zM14 18h4v5h-4zM9 23h14v5H9z" fill="#ffc93c"/></svg>';
 const CHEST = '<svg class="cof" viewBox="0 0 32 28" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9h8a9 9 0 0 1 9 9v13H3z" fill="#b32a26"/><path d="M3 11.5h26v3.5H3zM7 4.5h3.5V25H7zM21.500 4.500H25V25h-3.500z" fill="#ffc93c"/><path d="M13 10h6v7h-6z" fill="#ffc93c" stroke="#2a1218"/><path d="M3 12a9 9 0 0 1 9-9h8a9 9 0 0 1 9 9v13H3z" fill="none" stroke="#2a1218" stroke-width="2"/></svg>';
+const BOX_ICON = { epique: CHEST.replaceAll('#b32a26', '#7a35c8'), mythique: CHEST.replaceAll('#b32a26', '#2b1226').replaceAll('#ffc93c', '#ff4238') };
 const pl = (n, w) => `${fr(n)} ${w}${n > 1 ? 's' : ''}`;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const el = (cls, html = '', tag = 'div') => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };
@@ -27,7 +28,7 @@ export class UI {
     addEventListener('touchstart', () => document.body.classList.add('touch'), { passive: true, once: true });
     const click = (s, f) => $$(s).forEach(b => b.addEventListener('click', () => { sfx('ui'); f(b); }));
     click('[data-go=play]', () => G.startMatch()); click('[data-go=team]', () => { const n = G.phase === 'menu' ? 3 : G.size; if (G.phase !== 'menu') G.toMenu(); this.openTeam(n); }); click('[data-go=solo]', () => this.openTeam(1)); click('[data-go=pass]', () => { this.show('pass'); this.pass(true); }); click('[data-go=menu]', () => G.toMenu());
-    click('[data-go=chest]', () => G.toChest()); click('[data-go=chests]', () => G.toChest(true)); click('[data-go=shop]', () => this.openShop());
+    click('[data-go=chest]', () => G.toChest()); click('[data-go=chests]', () => G.toChest(true)); click('[data-go=shop]', () => this.openShop(G.phase === 'chest' && G.reward.tier ? 'box' : 'new', G.reward?.tier));
     $('#code').addEventListener('submit', e => {
       e.preventDefault(); const i = $('#code-in'), m = $('#code-msg'); if (!i.value.trim()) { i.focus(); return; }
       const r = useCode(i.value); m.className = r.ok ? 'ok' : 'ko'; m.textContent = r.ok ? 'Code accepté : ' + (r.pass ? 'pass terminés ! Va récupérer tes cadeaux dans les pass.' : r.rich ? 'pièces infinies ! Tu peux tout acheter.' : r.inf ? 'trophées infinis !' : r.cups ? `+${fr(r.cups)} trophées et +${fr(r.chests)} coffres !` : r.coins ? `+${r.coins.toLocaleString('fr-FR')} pièces !` : `+${fr(r.chests)} coffres !`) : r.why === 'full' ? 'Tes pass sont déjà terminés.' : r.why === 'used' ? 'Tu as déjà utilisé ce code sur cet appareil.' : 'Ce code n’existe pas. Vérifie l’orthographe.';
@@ -43,7 +44,7 @@ export class UI {
     // équipe
     $('#roster').append(...ROSTER.map(d => { const b = el('pick', `<img alt="" src="${G.portraits[d.id]}"><span>${d.short}</span><i></i>`, 'button'); b.type = 'button'; b.dataset.id = d.id; b.style.setProperty('--c', d.color); b.onclick = () => { sfx('ui'); this.toggle(d.id); }; b.onpointerenter = () => this.info(d.id); b.onfocus = () => this.info(d.id); return b; }));
     $('#diff').append(...Object.entries(DIFF).map(([k, d]) => { const b = el('', d.n, 'button'); b.type = 'button'; b.dataset.k = k; b.onclick = () => { sfx('ui'); G.diffKey = k; G.diff = d; this.team(); }; return b; }));
-    $('#shop-tabs').append(...[['new', 'Skins'], ['or', 'Skins or'], ['pass', 'Pass']].map(([k, n]) => { const b = el('', n, 'button'); b.type = 'button'; b.dataset.k = k; b.onclick = () => { sfx('ui'); this.tab(k); }; return b; }));
+    $('#shop-tabs').append(...[['new', 'Skins'], ['box', 'Coffres'], ['or', 'Or'], ['pass', 'Pass']].map(([k, n]) => { const b = el('', n, 'button'); b.type = 'button'; b.dataset.k = k; b.onclick = () => { sfx('ui'); this.tab(k); }; return b; }));
     click('#shop-buy', () => this.shopAct());
     $('#odds').textContent = 'Chance de skin or par coffre : ' + Object.entries(LOOT).map(([k, l]) => `${DIFF[k].n} ${Math.round(l.gold * 100)} %`).join(', ') + '.';
     $('#pass-tabs').append(...Object.entries(PASSES).reverse().map(([k, P]) => { const b = el('', `${P.n} <small>${P.len} cases</small><u></u>`, 'button'); b.type = 'button'; b.dataset.k = k; b.onclick = () => { sfx('ui'); this.pk = k; this.pass(true); }; return b; }));
@@ -98,23 +99,37 @@ export class UI {
   openShop(tab = 'new', key = null) { this.show('shop'); $('#code-msg').textContent = ''; $('#code-in').value = ''; this.say(''); this.tab(tab, key); }
   say(t, c = '') { const m = $('#shop-msg'); m.textContent = t; m.className = c; }
   tab(k, key) {
-    this.shopTab = k; const L = k === 'or' ? ROSTER.map(d => ({ f: d.id, key: 'or' })) : (k === 'pass' ? PASS_SKINS : SHOP).map(s => ({ f: s.f, key: s.id }));
+    this.shopTab = k; $('#shelf').classList.toggle('boxes', k === 'box');
+    if (k === 'box') {
+      $('#shelf').replaceChildren(...Object.entries(BOXES).map(([t, B]) => { const b = el('ware', `${BOX_ICON[t]}<span>${B.n}</span><em><i class="coin"></i>${money(B.price)}</em>`, 'button'); b.type = 'button'; b.dataset.box = t; b.style.setProperty('--r', RARITY[t].c); b.onclick = () => { sfx('swap'); this.say(''); this.pickBox(t); }; return b; }));
+      $('#odds').hidden = true; this.pickBox(BOXES[key] ? key : 'epique'); return;
+    }
+    const L = k === 'or' ? ROSTER.map(d => ({ f: d.id, key: 'or' })) : (k === 'pass' ? PASS_SKINS : SHOP).map(s => ({ f: s.f, key: s.id }));
     $('#shelf').replaceChildren(...L.map(o => { const s = SKINS[o.key], b = el('ware', `<img alt="" src="${this.G.look(o.f, o.key)}"><span>${s ? s.name : byId[o.f].short}</span><em></em>`, 'button'); b.type = 'button'; b.dataset.f = o.f; b.dataset.key = o.key; b.style.setProperty('--r', RARITY[s?.rar || 'or'].c); b.onclick = () => { sfx('swap'); this.say(''); this.pickSkin(o); }; return b; }));
     $('#shelf').scrollTop = 0; $('#odds').hidden = k !== 'or'; this.pickSkin(L.find(o => o.key === key) || L[0]);
   }
+  pickBox(t) { this.ware = { box: t }; this.G.showBox(t); this.shop(); }
+  boxPanel(t) {
+    const B = BOXES[t], b = $('#shop-buy'); $$('.ware').forEach(e => e.classList.toggle('sel', e.dataset.box === t));
+    $('#shop-name').innerHTML = `<b style="--r:${RARITY[t].c}">${RARITY[t].n}</b><h3>${B.n}</h3><small>${fr(B.min)} à ${fr(B.max)} pièces, et peut-être un skin</small>`;
+    $('#shop-desc').innerHTML = Object.entries(B.odds).map(([q, n]) => `<span class="chance" style="--r:${RARITY[q].c}">${RARITY[q].n} ${n} %</span>`).join('');
+    b.disabled = !canPay(B.price); b.className = 'btn sm big'; b.innerHTML = `OUVRIR <i class="coin"></i>${money(B.price)}`; if (b.disabled) this.say(`Il te manque ${fr(B.price - bag.coins)} pièces. Joue et ouvre des coffres !`);
+  }
   pickSkin(o) { this.ware = o; if (this.G.phase === 'shop') this.G.tryOn(o.f, o.key); else this.G.toShop(o.f, o.key); this.shop(); }
   shop() {
-    this.bank(); const { f, key } = this.ware, s = SKINS[key], own = owns(f, key), on = skinOf(f) === key, p = priceOf(key), b = $('#shop-buy'), R = RARITY[s?.rar || 'or'];
-    $$('#shop-tabs button').forEach(e => e.setAttribute('aria-pressed', e.dataset.k === this.shopTab));
+    this.bank(); $$('#shop-tabs button').forEach(e => e.setAttribute('aria-pressed', e.dataset.k === this.shopTab)); if (this.ware.box) { this.boxPanel(this.ware.box); return; }
+    const { f, key } = this.ware, s = SKINS[key], own = owns(f, key), on = skinOf(f) === key, p = priceOf(key), b = $('#shop-buy'), R = RARITY[s?.rar || 'or'];
     $$('.ware').forEach(e => { const F = e.dataset.f, K = e.dataset.key, have = owns(F, K), w = skinOf(F) === K; e.classList.toggle('sel', F === f && K === key); e.classList.toggle('on', w); e.classList.toggle('own', have); e.classList.toggle('myth', SKINS[K]?.rar === 'mythique'); e.querySelector('em').innerHTML = w ? 'Porté' : have ? 'À toi' : priceOf(K) ? `<i class="coin"></i>${money(priceOf(K))}` : `${PASSES[SKINS[K].in].n} ${SKINS[K].pass}`; });
     $('#shop-name').innerHTML = `<b style="--r:${R.c}">${R.n}</b><h3>${s ? s.name : byId[f].name}</h3><small>${s ? `Skin de ${byId[f].name}` : 'Skin or'}</small>`; $('#shop-desc').textContent = s ? s.desc : 'Tout en or massif, de la tête aux pieds.';
     b.disabled = !own && !!p && !canPay(p); b.className = 'btn sm' + (own ? on ? ' ghost' : ' jade' : ' big'); b.innerHTML = own ? on ? 'RETIRER' : 'METTRE' : p ? `ACHETER <i class="coin"></i>${money(p)}` : 'VOIR LE PASS'; if (b.disabled) this.say(`Il te manque ${fr(p - bag.coins)} pièces. Joue et ouvre des coffres !`);
   }
-  shopAct() { const { f, key } = this.ware; if (owns(f, key)) { wearSkin(f, key); sfx('swap'); this.say(''); } else if (!priceOf(key)) { this.pk = SKINS[key].in; this.G.toMenu(); this.show('pass'); this.pass(true); return; } else if (buySkin(f, key)) { sfx('jackpot'); this.G.tryOn(f, key); this.say('Il est à toi, et déjà équipé !', 'ok'); } else return; this.shop(); }
+  shopAct() {
+    if (this.ware.box) { const r = buyBox(this.ware.box); if (r) this.G.toChest(false, r); return; }
+    const { f, key } = this.ware; if (owns(f, key)) { wearSkin(f, key); sfx('swap'); this.say(''); } else if (!priceOf(key)) { this.pk = SKINS[key].in; this.G.toMenu(); this.show('pass'); this.pass(true); return; } else if (buySkin(f, key)) { sfx('jackpot'); this.G.tryOn(f, key); this.say('Il est à toi, et déjà équipé !', 'ok'); } else return; this.shop(); }
   chest() { this.show('chest'); $('#loot').innerHTML = ''; $('#chest nav').hidden = true; $('#chest').classList.remove('skin'); }
   loot(r) {
-    const n = chestCount(), d = r.skin && byId[r.skin]; this.bank();
-    $('#loot').innerHTML = (d ? (r.skins?.length > 1 ? `<h2>${r.skins.length}&nbsp;SKINS OR&nbsp;!</h2><strong>${r.skins.map(i => byId[i].short).join(', ')}</strong>` : `<h2>SKIN OR&nbsp;!</h2><strong>${d.name}</strong>`) : '') + `<p class="won"><i class="coin"></i>+${r.coins.toLocaleString('fr-FR')} pièces</p><small>${r.n > 1 ? `${fr(r.n)} coffres ouverts. ` : ''}Tu as ${bag.rich ? 'des pièces infinies' : bag.coins.toLocaleString('fr-FR') + ' pièces'}${d ? (r.skins?.length > 1 ? '. Les skins sont déjà équipés.' : '. Le skin est déjà équipé.') : '.'}</small>`;
+    const n = chestCount(), d = r.skin && byId[r.skin], s = SKINS[r.key], many = r.skins?.length > 1; this.bank();
+    $('#loot').innerHTML = (d ? many ? `<h2>${r.skins.length}&nbsp;SKINS&nbsp;!</h2><strong>${r.skins.map(o => o.key === 'or' ? byId[o.f].short + ' or' : SKINS[o.key].name).join(', ')}</strong>` : s ? `<h2 class="lg">SKIN ${RARITY[s.rar].n.toUpperCase()}&nbsp;!</h2><strong>${s.name}</strong>` : `<h2>SKIN OR&nbsp;!</h2><strong>${d.name}</strong>` : r.dup ? `<strong>Tu as déjà tous les skins de rareté ${RARITY[r.dup].n} : plus de pièces !</strong>` : '') + `<p class="won"><i class="coin"></i>+${r.coins.toLocaleString('fr-FR')} pièces</p><small>${r.n > 1 ? `${fr(r.n)} coffres ouverts. ` : ''}Tu as ${bag.rich ? 'des pièces infinies' : bag.coins.toLocaleString('fr-FR') + ' pièces'}${d ? (many ? '. Les skins sont déjà équipés.' : '. Le skin est déjà équipé.') : '.'}</small>`;
     $('#chest').classList.toggle('skin', !!d); $('#btn-next').hidden = !n; $('#btn-all').hidden = n < 2; $('#btn-all').textContent = `TOUT OUVRIR (${short(n)})`; $('#btn-play').classList.toggle('big', !n); $('#chest nav').hidden = false;
   }
 
@@ -156,7 +171,7 @@ export class UI {
   end(win, gift) {
     const G = this.G, s = Math.round(G.fightTime), mvp = [...G.allies(0)].sort((a, b) => b.dealt - a.dealt)[0]; this.show('end'); $('#end').className = 'screen ' + (win ? 'win' : 'lose'); $('#end h2').textContent = win ? 'VICTOIRE' : 'DÉFAITE';
     const nb = chestCount(), solo = G.size === 1; $('#end').classList.toggle('loot', nb > 0); $('#btn-chest').hidden = !nb; $('#btn-chest').textContent = nb > 1 ? `OUVRIR ${boxes(nb)}` : 'OUVRIR LE COFFRE'; $('#btn-again').classList.toggle('big', !nb); $('#btn-team').textContent = solo ? 'CHANGER DE HÉROS' : "CHANGER D'ÉQUIPE";
-    $('#end p').textContent = (win ? 'Victoire : +1 coffre.' : solo ? 'Au tapis ! Tu te relèveras.' : 'Équipe au tapis ! Elle se relèvera.') + (gift?.levels.length ? ` Pass ${gift.levels.map(([n, c]) => `${n} case ${c}`).join(', ')} : cadeaux à récupérer !` : '') + (gift ? bag.inf ? ` Trophées infinis : +${gift.tier} coffres !` : ` +${gift.cups} trophées.` : '') + (gift?.tier && !bag.inf ? ` ${fr(Math.floor(bag.cups / CUP_STEP) * CUP_STEP)} trophées atteints : +${gift.tier} coffres !` : '');
+    $('#end p').textContent = (win ? 'Victoire : +1 coffre.' + (gift?.box ? ` Bonus : ${BOXES[gift.box].n} !` : '') : solo ? 'Au tapis ! Tu te relèveras.' : 'Équipe au tapis ! Elle se relèvera.') + (gift?.levels.length ? ` Pass ${gift.levels.map(([n, c]) => `${n} case ${c}`).join(', ')} : cadeaux à récupérer !` : '') + (gift ? bag.inf ? ` Trophées infinis : +${gift.tier} coffres !` : ` +${gift.cups} trophées.` : '') + (gift?.tier && !bag.inf ? ` ${fr(Math.floor(bag.cups / CUP_STEP) * CUP_STEP)} trophées atteints : +${gift.tier} coffres !` : '');
     $('#stats').innerHTML = `<div><dt>Durée</dt><dd>${(s / 60) | 0}:${String(s % 60).padStart(2, '0')}</dd></div><div><dt>KO</dt><dd>${G.koCount[0]} – ${G.koCount[1]}</dd></div><div><dt>Meilleur combo</dt><dd>${G.combo.best}</dd></div><div class="mvp"><img alt="" src="${G.face(mvp)}"><span><dt>Plus gros cogneur</dt><dd>${mvp.def.short}</dd><small>${mvp.dealt} dégâts</small></span></div>`;
   }
 

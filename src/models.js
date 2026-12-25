@@ -771,14 +771,14 @@ export function paintSkin(root, key, map) {
 
 // coffre au trésor : corps, couvercle articulé et tas de pièces
 export const coinGeo = () => prep(new THREE.CylinderGeometry(0.15, 0.15, 0.05, 12), '#ffc93c');
-export function buildChest(mat) {
-  const root = new THREE.Group(), b = bone(root), lid = bone(root, [0, 0.8, -0.52]), red = '#b32a26', gold = '#ffc93c', dark = '#3a1512', half = (r, w) => new THREE.CylinderGeometry(r, r, w, 14, 1, false, 0, Math.PI), Z = [0, 0, Math.PI / 2];
+export function buildChest(mat, red = '#b32a26', gold = '#ffc93c') {
+  const root = new THREE.Group(), b = bone(root), lid = bone(root, [0, 0.8, -0.52]), dark = '#3a1512', half = (r, w) => new THREE.CylinderGeometry(r, r, w, 14, 1, false, 0, Math.PI), Z = [0, 0, Math.PI / 2];
   part(b, box(1.6, 0.8, 1.04, 0.05), red, [0, 0.4, 0]); part(b, box(1.44, 0.03, 0.88, 0.01), dark, [0, 0.8, 0]);
   for (const x of [-0.66, 0, 0.66]) { part(b, box(0.17, 0.82, 1.12, 0.03), gold, [x, 0.4, 0]); part(lid, half(0.56, 0.17), gold, [x, 0, 0.52], Z); }
   part(b, box(1.68, 0.12, 1.12, 0.03), gold, [0, 0.07, 0]); part(lid, half(0.52, 1.6), red, [0, 0, 0.52], Z); part(lid, box(1.68, 0.1, 1.12, 0.03), gold, [0, 0.03, 0.52]);
   part(lid, box(1.4, 0.03, 0.86, 0.01), dark, [0, -0.02, 0.52]);
   part(lid, box(0.34, 0.36, 0.1, 0.05), gold, [0, -0.02, 1.1]); part(lid, sph(0.07, 10, 8), dark, [0, 0, 1.15]);
-  for (let i = 0; i < 46; i++) { const a = i * 2.4, r = Math.sqrt(i / 46); part(b, new THREE.CylinderGeometry(0.15, 0.15, 0.05, 10), i % 4 ? gold : '#ffe58a', [Math.cos(a) * r * 0.56, 0.83 + (1 - r) * 0.17, Math.sin(a) * r * 0.32], [Math.sin(i * 7) * 0.5, 0, Math.cos(i * 5) * 0.5]); }
+  for (let i = 0; i < 46; i++) { const a = i * 2.4, r = Math.sqrt(i / 46); part(b, new THREE.CylinderGeometry(0.15, 0.15, 0.05, 10), i % 4 ? '#ffc93c' : '#ffe58a', [Math.cos(a) * r * 0.56, 0.83 + (1 - r) * 0.17, Math.sin(a) * r * 0.32], [Math.sin(i * 7) * 0.5, 0, Math.cos(i * 5) * 0.5]); }
   finalize(root, mat, true, false); return { root, lid };
 }
 

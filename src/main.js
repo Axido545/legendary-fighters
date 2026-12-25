@@ -67,18 +67,26 @@ class Game {
   toShop(id, key) {
     this.hideChest(); this.clearFight(); this.phase = 'shop'; this.phT = 0; this.paused = false; this.player = null; this.fighters = Object.values(this.all); this.camSnap = true; this.tryOn(id, key);
   }
+  // un coffre spécial posé sur le podium de la boutique
+  showBox(t) {
+    if (this.phase !== 'shop') { this.clearFight(); this.phase = 'shop'; this.paused = false; this.player = null; this.fighters = Object.values(this.all); this.camSnap = true; }
+    this.hideChest(); this.phT = 0; const C = this.chest = this.chests[t], R = C.root; R.visible = true; R.position.set(0, 0, 0); R.rotation.set(0, -0.45, 0); C.lid.rotation.x = 0;
+    this.fx.ring(R.position, '#ffe26a', 2.6, 0.45); this.fx.spark(new THREE.Vector3(0, 0.8, 0), t === 'mythique' ? ['#ff4238', '#ffd23e'] : ['#c58aff', '#ffd23e'], 18, { v: 4, life: 0.6, s: 0.3, r: 0.6 });
+  }
   tryOn(id, key) {
+    this.hideChest();
     const f = this.hero = this.all[id]; f.reset(0, 0, -0.25); f.expr = 'happy'; f.setSkin(key); f.setState('taunt', 1.4); for (let i = 0; i < 6; i++) f.animate(0.1);
     this.fx.ring(f.pos, '#ffe26a', 2.6, 0.45); this.fx.spark(f.center(), SKINS[key]?.spark || ['#ffffff', '#ffd23e'], 16, { v: 4, life: 0.6, s: 0.3, r: 0.5 });
   }
 
   // ---------- coffre ----------
   makeChest() {
-    const mat = toon(), c = this.chest = buildChest(mat); c.root.visible = false; this.scene.add(c.root);
-    const g = coinGeo(); c.coins = Array.from({ length: 16 }, () => { const m = new THREE.Mesh(g, mat); m.visible = false; m.userData.v = new THREE.Vector3(); this.scene.add(m); return m; });
+    const mat = toon(), T = this.chests = { normal: buildChest(mat), epique: buildChest(mat, '#7a35c8', '#ffd25a'), mythique: buildChest(mat, '#2b1226', '#ff4238') }, c = this.chest = T.normal; for (const k in T) { T[k].root.visible = false; this.scene.add(T[k].root); }
+    const g = coinGeo(); T.normal.coins = T.epique.coins = T.mythique.coins = Array.from({ length: 16 }, () => { const m = new THREE.Mesh(g, mat); m.visible = false; m.userData.v = new THREE.Vector3(); this.scene.add(m); return m; });
   }
-  toChest(all) {
-    const r = all ? openAll() : openChest(); if (!r) { this.toMenu(); return; }
+  // r : contenu déjà tiré, pour un coffre acheté en boutique
+  toChest(all, r = all ? openAll() : openChest()) {
+    if (!r) { this.toMenu(); return; } this.hideChest(); this.chest = this.chests[r.tier || 'normal'];
     this.clearFight(); this.phase = 'chest'; this.phT = 0; this.paused = false; this.player = null; this.fighters = Object.values(this.all); this.hero = null; this.reward = r; this.beat = 0; this.camSnap = true;
     this.chest.root.visible = true; this.chest.root.position.set(0, 5, 0); this.chest.root.rotation.set(0, -0.3, 0); this.chest.lid.rotation.x = 0; this.chest.coins.forEach(m => { m.visible = false; }); this.ui.chest();
   }
@@ -96,7 +104,7 @@ class Game {
     if (t > OPEN) C.lid.rotation.x = damp(C.lid.rotation.x, -1.9, 9, dt);
     for (const m of C.coins) if (m.visible) { const v = m.userData.v; if (m.position.y <= 0.04 && v.y <= 0) { m.position.y = 0.04; m.rotation.set(0, 0, 0); continue; } v.y -= 17 * dt; m.position.addScaledVector(v, dt); m.rotation.x += 9 * dt; m.rotation.z += 6 * dt; if (m.position.y < 0.04) { m.position.y = 0.04; v.y = v.y < -3 ? -v.y * 0.35 : 0; v.x *= 0.5; v.z *= 0.5; } }
     if (this.reward.skin) { // le héros doré jaillit du coffre
-      if (this.beat === 3 && t >= 2.3) { this.beat = 4; const f = this.hero = this.all[this.reward.skin]; f.reset(0, 0, 0.1); f.setSkin('or'); f.setState('win'); this.fx.explosion(p, '#ffd23e', 1.8, true); this.fx.column({ x: 0, z: 0 }, '#ffd84a', 1, 9, 0.9); sfx('jackpot'); this.ui.loot(this.reward); }
+      if (this.beat === 3 && t >= 2.3) { this.beat = 4; const f = this.hero = this.all[this.reward.skin]; f.reset(0, 0, 0.1); f.setSkin(this.reward.key || 'or'); f.setState('win'); this.fx.explosion(p, '#ffd23e', 1.8, true); this.fx.column({ x: 0, z: 0 }, '#ffd84a', 1, 9, 0.9); sfx('jackpot'); this.ui.loot(this.reward); }
       if (this.beat === 4) { const u = clamp((t - 2.3) / 0.7, 0, 1), k = this.w < this.h ? 0.75 : 1; this.hero.pos.set(1.05 * k * u, 0.8 * (1 - u) + Math.sin(u * Math.PI) * 1.9, 0.5 * u); R.position.x = damp(R.position.x, -1.25 * k, 6, dt); if (Math.random() < 0.12) this.fx.spark(this.hero.center(), ['#ffffff', '#ffd23e'], 6, { v: 3, life: 0.8, s: 0.3, r: 0.6 }); }
     }
     if (this.hero) { this.hero.t += dt; this.hero.st += dt; this.hero.animate(dt); }
@@ -130,7 +138,7 @@ class Game {
   toMenu() {
     this.hideChest();    this.clearFight(); this.phase = 'menu'; this.paused = false; this.size = 3; this.foeIds = []; this.player = null; this.layoutMenu(); this.camSnap = true; this.ui.show('menu'); setSong('menu');
   }
-  hideChest() { this.chest.root.visible = false; this.chest.coins.forEach(m => { m.visible = false; }); this.hero = null; }
+  hideChest() { for (const k in this.chests) this.chests[k].root.visible = false; this.chest.coins.forEach(m => { m.visible = false; }); this.hero = null; }
   layoutMenu() {
     if (this.phase !== 'menu') return; this.lineUp(); const mine = this.fighters.slice(0, this.size), rest = this.fighters.slice(this.size), narrow = this.w < this.h;
     const sp = narrow ? 1.35 : 1.9; (this.size === 1 ? mine : [mine[1], mine[0], mine[2]]).forEach((f, i) => { f.team = 0; f.reset([0, -1, 1][i] * sp, [2.6, 1.6, 1.7][i], [0, 0.25, -0.25][i]); });
@@ -228,7 +236,7 @@ class Game {
       const sp = SKINS[f.skin]?.spark; if (sp) this.fx.spark(f.center(), sp, 1, { v: 0.6, up: f.id === 'feu' ? 1.6 : 0.4, r: f.r * 1.5, life: 0.7, s: 0.3 }); else if (f.id === 'feu') { const c = f.center(); c.y += f.def.h * 0.5; this.fx.spark(c, ['#ff7a1e', '#ffc23e'], 1, { v: 1, up: 1.6, r: 0.3, life: 0.5, s: 0.32 }); } else if (f.id === 'requin') this.fx.spark(f.center(), '#a8ecff', 1, { v: 0.6, up: -0.5, g: 6, r: 0.6, life: 0.5, s: 0.18 }); else if (f.id === 'glace') this.fx.spark(f.center(), '#dff7ff', 1, { v: 0.4, up: -0.6, r: 0.8, life: 0.8, s: 0.2 }); else if (f.id === 'eclair') this.fx.spark(f.center(), ['#ffe23e', '#a88cff'], 1, { v: 3, r: 0.6, life: 0.16, s: 0.26 });
     }
     if (this.phase === 'chest') { this.chestStep(dt); return; }
-    if (this.phase === 'shop') { const f = this.hero; f.t += dt; f.st += dt; f.yaw = this.phT < 1.6 ? f.yaw : f.yaw + dt * 0.75; if (f.state === 'taunt' && f.st > 1.4) { f.setState('free'); f.expr = 'ready'; } f.animate(dt); return; }
+    if (this.phase === 'shop') { const f = this.hero; if (!f) { this.chest.root.rotation.y += dt * 0.6; return; } f.t += dt; f.st += dt; f.yaw = this.phT < 1.6 ? f.yaw : f.yaw + dt * 0.75; if (f.state === 'taunt' && f.st > 1.4) { f.setState('free'); f.expr = 'ready'; } f.animate(dt); return; }
     if (this.phase === 'menu') { for (const f of this.fighters) { f.t += dt; f.st += dt; f.animate(dt); } if ((this.tauntT -= dt) < 0) { this.tauntT = rand(1.4, 2.6); const f = this.fighters[(Math.random() * this.fighters.length) | 0]; f.expr = 'happy'; f.setState('taunt', 1.5); setTimeout(() => { if (this.phase === 'menu') f.expr = 'ready'; }, 1500); } return; }
     if (this.phase === 'intro' && this.phT > 3.1) { this.phase = 'fight'; this.ui.fight(); sfx('gong'); this.fx.ring({ x: 0, y: 0, z: 0 }, '#ffe26a', 13, 0.8); this.camSnap = false; for (const f of this.fighters) if (f.state === 'taunt') f.setState('free'); }
     if (this.phase === 'ending') { for (const f of this.fighters) if (f.team === this.winner && f.alive && f.state === 'free' && this.phT > 0.9) f.setState('win'); if (this.phT > 3.6) { this.phase = 'end'; this.ui.end(this.winner === 0, finishMatch(this.winner === 0, this.diffKey)); sfx(this.winner === 0 ? 'win' : 'lose'); setSong('menu'); } }
@@ -242,7 +250,7 @@ class Game {
     if (this.phase === 'menu') {
       const a = Math.sin(t * 0.22) * 0.16; P.set(Math.sin(a) * 11, 2.5 + Math.sin(t * 0.3) * 0.25, Math.cos(a) * (narrow ? 11.5 : 10.5)); L.set(0, 1.55, 0); this.shiftTo.set(narrow ? 0 : -0.2, narrow ? 0.02 : -0.02); k = 3; this.camYaw = 0;
     } else if (this.phase === 'shop') {
-      const h = this.hero.def.h * this.hero.def.scale, d = narrow ? (h + 1.5) / 0.4 : (h + 1.5) / 0.62; P.set(0, h * 0.5 + 0.9, d); L.set(0, h * 0.5 + 0.12, 0); this.shiftTo.set(narrow ? 0 : 0.29, narrow ? 0.29 : 0); k = 6;
+      const h = this.hero ? this.hero.def.h * this.hero.def.scale : narrow ? 2.5 : 1.5, d = narrow ? (h + 1.5) / 0.4 : (h + 1.5) / 0.62; P.set(0, h * 0.5 + 0.9, d); L.set(0, h * 0.5 + 0.12, 0); this.shiftTo.set(narrow ? 0 : 0.29, narrow ? 0.29 : 0); k = 6;
     } else if (this.phase === 'chest') {
       const a = Math.sin(t * 0.5) * 0.12, d = narrow ? 8.2 : 6.4; P.set(Math.sin(a) * d, 2.7, Math.cos(a) * d); L.set(0, 1.05, 0); this.shiftTo.set(this.hero && !narrow ? -0.2 : 0, narrow ? 0.04 : this.hero ? 0.02 : 0.07); k = 4;
     } else if (this.cine) {
