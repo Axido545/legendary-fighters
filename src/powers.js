@@ -5,15 +5,16 @@ import { rand, clamp, angDiff, dist2, pick, lerp } from './util.js';
 import { ARENA_R } from './arena.js';
 import { sfx } from './audio.js';
 import { gfx } from './gfx.js';
+import { SUPERS2, LAUNCH2 } from './powers2.js';
 
 let P = null; // modèles partagés, créés une seule fois
-const props = () => P ||= { mat: toon(), slipper: propSlipper(toon(), 1.5), toast: propToast(toon(), 1.25), orb: new THREE.SphereGeometry(1, 18, 14) };
-const add = (c, a = 0.9) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: a, blending: THREE.AdditiveBlending, depthWrite: false });
+export const props = () => P ||= { mat: toon(), slipper: propSlipper(toon(), 1.5), toast: propToast(toon(), 1.25), orb: new THREE.SphereGeometry(1, 18, 14) };
+export const add = (c, a = 0.9) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: a, blending: THREE.AdditiveBlending, depthWrite: false });
 
 const iceMat = a => new THREE.MeshBasicMaterial({ color: '#a8ecff', transparent: a < 1, opacity: a, depthWrite: a === 1 });
 // éclair tombé du ciel : segments en zigzag, visibles un court instant
 let segG; const _y = new THREE.Vector3(0, 1, 0);
-function bolt(G, p, w = 1) {
+export function bolt(G, p, w = 1) {
   segG ||= new THREE.CylinderGeometry(1, 1, 1, 5, 1, true); const g = new THREE.Group(), N = 7, H = 11; let a = new THREE.Vector3(p.x, 0, p.z);
   for (let i = 1; i <= N; i++) { const b = new THREE.Vector3(p.x + (i < N ? rand(-0.75, 0.75) : 0), i / N * H, p.z + rand(-0.4, 0.4)), d = b.clone().sub(a), m = new THREE.Mesh(segG, new THREE.MeshBasicMaterial({ color: i % 2 ? '#fffbd0' : '#ffe23e' })); m.position.copy(a).add(b).multiplyScalar(0.5); m.scale.set(0.09 * w, d.length() * 1.04, 0.09 * w); m.quaternion.setFromUnitVectors(_y, d.normalize()); g.add(m); a = b; }
   G.scene.add(g); G.fx.live.push({ m: g, t: 0, life: 0.26, own: true, f: u => { g.visible = u < 0.4 || u > 0.55; } });
@@ -21,9 +22,9 @@ function bolt(G, p, w = 1) {
 }
 
 // attaques suprêmes : pose bras levés et intouchable pendant l'attaque, puis explosion finale que personne n'évite
-const holdPose = (f, c) => { f.setState('scripted'); f.sClip = 'raise'; f.sU = 1; f.inv = 99; f.glowC = c; };
-const release = f => { f.glowC = null; f.inv = f.alive ? Math.min(f.inv, 0.8) : 0; if (f.state === 'scripted') f.setState('free'); };
-function finale(G, f, c, c1, c2) {
+export const holdPose = (f, c) => { f.setState('scripted'); f.sClip = 'raise'; f.sU = 1; f.inv = 99; f.glowC = c; };
+export const release = f => { f.glowC = null; f.inv = f.alive ? Math.min(f.inv, 0.8) : 0; if (f.state === 'scripted') f.setState('free'); };
+export function finale(G, f, c, c1, c2) {
   G.fx.explosion(c, c1, 5, true); for (const [q, r, k] of [['#ffffff', 14, 0.6], [c1, 12, 0.8], [c2, 9, 1]]) G.fx.ring(c, q, r, k); G.fx.debris(c, 34, c2, 14); for (let i = 0; i < 6; i++) G.fx.column({ x: Math.cos(i * 1.047) * 6, z: Math.sin(i * 1.047) * 6 }, c1, 0.7, 12, 0.6);
   G.fx.light(c, c1, 200, 0.7); G.fx.shake = 1.2; sfx('boom'); sfx('gong'); for (const e of G.foes(f)) { e.inv = 0; e.juggle = 0; } area(G, f, c, 30, { dmg: 260, kb: 9, up: 9 }); release(f); f.inv = 0.8;
 }
@@ -34,7 +35,8 @@ export function launch(G, f, kind) {
   const foe = f.target?.alive ? f.target : G.pickTarget(f, 20);
   const steer = (o, rate, dt) => { if (!foe?.alive || foe.inv > 0) return; const a = Math.atan2(o.v.x, o.v.z), b = Math.atan2(foe.pos.x - o.p.x, foe.pos.z - o.p.z), d = angDiff(a, b); if (Math.abs(d) > 1.3) return; const n = a + clamp(d, -rate * dt, rate * dt), s = Math.hypot(o.v.x, o.v.z); o.v.x = Math.sin(n) * s; o.v.z = Math.cos(n) * s; };
   const mk = (o, m) => { G.scene.add(m); G.projs.push({ owner: f, m, p: m.position, t: 0, hits: new Set(), dead: false, ...o }); };
-  if (kind === 'orb') {
+  if (LAUNCH2[kind]) LAUNCH2[kind]({ G, f, dir, at, steer, mk });
+  else if (kind === 'orb') {
     const m = new THREE.Group(); m.add(new THREE.Mesh(p.orb, new THREE.MeshBasicMaterial({ color: '#ffffff' })), new THREE.Mesh(p.orb, add('#2fd8ff', 0.7)), new THREE.Mesh(p.orb, add('#2f8dff', 0.4)));
     m.children[0].scale.setScalar(0.24); m.children[1].scale.setScalar(0.42); m.children[2].scale.setScalar(0.62); m.position.copy(at); sfx('shoot'); G.fx.ring(at, '#6ff3ff', 1.4, 0.3, { flat: false, quat: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, f.yaw, 0)) });
     mk({ v: dir.multiplyScalar(13), r: 0.5, life: 1.8, step(o, dt) { steer(o, 1.5, dt); const s = 1 + Math.sin(o.t * 40) * 0.12; m.scale.setScalar(s); G.fx.spark(o.p, ['#6ff3ff', '#ffffff', '#3b9bff'], 2, { v: 1.2, life: 0.35, s: 0.4, r: 0.2 }); }, hit: { dmg: 46, kb: 9, up: 4.5, heavy: true }, end: o => { G.fx.explosion(o.p, '#3fd0ff', 1.5); sfx('boom'); } }, m);
@@ -95,7 +97,7 @@ export function updateProjs(G, dt) {
 }
 
 // ---------- super attaques : chaque fonction renvoie { update(dt) -> terminé ? , dispose() } ----------
-const area = (G, f, p, r, hit, y = 1) => { let n = 0; for (const e of G.foes(f)) if (e.touches({ x: p.x, y, z: p.z, r })) { if (e.hurt(f, { superHit: true, ...hit }, p.x, p.z) === 'hit') { n++; G.impact(f, e, { heavy: true, quiet: hit.quiet }, e.center()); } } return n; };
+export const area = (G, f, p, r, hit, y = 1) => { let n = 0; for (const e of G.foes(f)) if (e.touches({ x: p.x, y, z: p.z, r })) { if (e.hurt(f, { superHit: true, ...hit }, p.x, p.z) === 'hit') { n++; G.impact(f, e, { heavy: true, quiet: hit.quiet }, e.center()); } } return n; };
 let dragon, spiralT;
 function spiral() { // texture de tourbillon d'encre
   if (spiralT) return spiralT; const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'); g.translate(256, 256);
@@ -105,6 +107,7 @@ function spiral() { // texture de tourbillon d'encre
 }
 
 export const SUPERS = {
+  ...SUPERS2,
   // Dragon blanc : il jaillit, puis traverse les ennemis l'un après l'autre
   maitre(G, f) {
     const D = dragon ||= buildDragon(toon({ emissive: '#6fb8e8', emissiveIntensity: 0.35 })); G.scene.add(D.root); sfx('dragon');

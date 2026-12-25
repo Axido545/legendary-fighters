@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { gfx, cheapToon, oneBone } from './gfx.js';
+import { BUILD2 } from './models2.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 // ---------- matières ----------
@@ -87,14 +88,14 @@ export function spike(b, color, p, dir, len, r, seg = 7) {
   part(b, g, color, p, new THREE.Quaternion().setFromUnitVectors(_up, new THREE.Vector3(...dir).normalize()));
 }
 // un segment de membre qui descend depuis l'articulation
-function limb(b, len, r1, r2, color) {
+export function limb(b, len, r1, r2, color) {
   part(b, cyl(r1, r2, len, 12), color, [0, -len / 2, 0]);
   part(b, sph(r1, 12, 8), color);
   part(b, sph(r2, 12, 8), color, [0, -len, 0]);
 }
 
 // ---------- squelette commun ----------
-function makeRig(o) {
+export function makeRig(o) {
   const root = new THREE.Group();
   const rg = bone(root, [0, o.c, 0]); rg.rotation.order = 'YXZ';
   const hips = bone(rg);
@@ -114,7 +115,7 @@ function makeRig(o) {
 }
 
 // ---------- visage expressif ----------
-function face(m, f) {
+export function face(m, f) {
   const h = m.J.hd, F = { eyes: [], happy: [], xs: [], brows: [], browA: f.browA ?? 0.35, mouthS: f.mouthS || 1 };
   const at = (x, y, k = 1) => [x, f.cy + y, Math.sqrt(Math.max(0.02, 1 - (x / f.rx) ** 2 - (y / f.ry) ** 2)) * f.rz * k + (f.oz || 0)];
   for (const s of [1, -1]) {
@@ -751,7 +752,7 @@ export function propWave(mat, W = 13) {
 }
 export const crystalGeo = () => new THREE.OctahedronGeometry(1, 0);
 
-export const BUILD = { maitre: buildMaitre, bebe: buildBebe, mamie: buildMamie, ogre: buildOgre, poulpe: buildOcto, toaster: buildToaster, feu: buildFeu, glace: buildGlace, eclair: buildEclair, pirate: buildPirate, requin: buildRequin, cosmo: buildCosmo, ali: buildAli };
+export const BUILD = { maitre: buildMaitre, bebe: buildBebe, mamie: buildMamie, ogre: buildOgre, poulpe: buildOcto, toaster: buildToaster, feu: buildFeu, glace: buildGlace, eclair: buildEclair, pirate: buildPirate, requin: buildRequin, cosmo: buildCosmo, ali: buildAli, ...BUILD2 };
 
 // skin or : remplace les couleurs du corps par un dégradé doré (yeux, sourcils et bouche gardent les leurs)
 const GOLD = ['#6e3300', '#c9780a', '#ffc22e', '#fff0a0'].map(c => new THREE.Color(c));

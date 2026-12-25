@@ -19,6 +19,11 @@ export const STANCE = {
   requin: { tor: [0.2, 0.15, 0], hd: [-0.18, -0.1, 0], aR: [-0.35, -1.45, -0.4], eR: [-1.7, 0, 0], aL: [-0.55, 0, 0.5], eL: [-0.95, 0, 0], lL: [-0.4, 0, 0.18], kL: [0.5, 0, 0], lR: [0.22, 0, -0.2], kR: [0.35, 0, 0] },
   ali: { tor: [0.1, 0.3, 0], hd: [-0.05, -0.25, 0], aR: [-0.45, -0.8, -0.3], eR: [-1.5, 0, 0], aL: [-1.0, 0.1, 0.4], eL: [-1.4, 0, 0], lL: [-0.5, 0, 0.16], kL: [0.6, 0, 0], lR: [0.28, 0, -0.18], kR: [0.4, 0, 0] },
   cosmo: { tor: [0.08, 0.25, 0], hd: [-0.04, -0.2, 0], aR: [-0.7, 0, -0.45], eR: [-1.6, 0, 0], aL: [-1.15, 0.1, 0.35], eL: [-1.2, 0, 0], lL: [-0.5, 0, 0.16], kL: [0.6, 0, 0], lR: [0.28, 0, -0.18], kR: [0.4, 0, 0] },
+  dino: { tor: [0.24, 0.12, 0], hd: [-0.22, -0.1, 0], aR: [-0.9, 0.1, -0.3], eR: [-1.5, 0, 0], aL: [-1.05, -0.1, 0.3], eL: [-1.4, 0, 0], lL: [-0.45, 0, 0.18], kL: [0.55, 0, 0], lR: [0.25, 0, -0.2], kR: [0.4, 0, 0] },
+  sakura: { tor: [0.12, 0.4, 0], hd: [-0.06, -0.35, 0], aR: [-0.4, -1.0, -0.45], eR: [-1.45, 0, 0], aL: [-0.9, 0.3, 0.2], eL: [-1.2, 0, 0], lL: [-0.55, 0, 0.14], kL: [0.6, 0, 0], lR: [0.32, 0, -0.18], kR: [0.35, 0, 0] },
+  cactus: { tor: [0.06, 0.2, 0], hd: [-0.02, -0.15, 0], aR: [-0.5, 0, -0.7], eR: [-1.5, 0, 0], aL: [-0.7, 0, 0.7], eL: [-1.5, 0, 0], lL: [-0.4, 0, 0.18], kL: [0.45, 0, 0], lR: [0.22, 0, -0.2], kR: [0.3, 0, 0] },
+  gorille: { tor: [0.34, 0.12, 0], hd: [-0.32, -0.1, 0], aR: [-0.35, 0, -0.35], eR: [-0.55, 0, 0], aL: [-0.55, 0, 0.35], eL: [-0.6, 0, 0], lL: [-0.55, 0, 0.22], kL: [0.7, 0, 0], lR: [0.15, 0, -0.24], kR: [0.5, 0, 0] },
+  chevalier: { tor: [0.1, 0.3, 0], hd: [-0.05, -0.25, 0], aR: [-0.45, -0.7, -0.4], eR: [-1.4, 0, 0], aL: [-1.05, 0.15, 0.3], eL: [-1.3, 0, 0], lL: [-0.45, 0, 0.16], kL: [0.55, 0, 0], lR: [0.26, 0, -0.18], kR: [0.35, 0, 0] },
   toaster: { tor: [0.08, 0.2, 0], hd: [0, -0.15, 0], aR: [-0.9, 0, -0.3], eR: [-1.7, 0, 0], aL: [-1.15, 0, 0.3], eL: [-1.4, 0, 0], lL: [-0.35, 0, 0.12], kL: [0.45, 0, 0], lR: [0.22, 0, -0.14], kR: [0.3, 0, 0] },
 };
 
@@ -148,6 +153,11 @@ export function victory(out, t, id) {
     case 'requin': { const s = Math.sin(t * 6); set(out.aR, -2.5, 0, -0.4 + s * 0.2); set(out.eR, -0.3); set(out.aL, -2.4, 0, 0.5 + s * 0.2); set(out.eL, -0.4); set(out.tor, -0.15, s * 0.2); out.ps[1] = b * 0.1; break; }
     case 'ali': arms(-2.6 + Math.sin(t * 8) * 0.15, 0.5, -0.3); set(out.rg, 0, Math.sin(t * 4) * 0.5); out.ps[1] = b * 0.4; set(out.lL, -0.8 * b, 0, 0.25); set(out.kL, 1.2 * b); break;
     case 'cosmo': arms(-2.4 + Math.sin(t * 3) * 0.3, 0.7, -0.3); out.ps[1] = 0.35 + Math.sin(t * 2.4) * 0.22; set(out.lL, -0.5 + Math.sin(t * 2) * 0.2, 0, 0.25); set(out.kL, 0.8); set(out.lR, 0.2, 0, -0.25); set(out.kR, 0.9); break;
+    case 'dino': arms(-1.5 + Math.sin(t * 12) * 0.3, 0.5, -1.2); set(out.hd, -0.4 + b * 0.25, Math.sin(t * 2.5) * 0.3); out.ps[1] = b * 0.3; set(out.lL, -0.6 * b, 0, 0.25); set(out.kL, 0.9 * b); break;
+    case 'sakura': set(out.aR, -2.7, 0, -0.35 + Math.sin(t * 3) * 0.12); set(out.eR, -0.1); set(out.aL, -1.1, -0.5, 0.2); set(out.eL, -1.6); set(out.lL, -0.2, 0, 0.12); set(out.kL, 0.3); set(out.hd, -0.1, Math.sin(t * 2) * 0.15, 0.1); break;
+    case 'cactus': { const s = Math.sin(t * 7); arms(-0.4, 1.5, -1.6); set(out.tor, -0.05, s * 0.3, s * 0.1); set(out.lR, -0.6 * b, 0, -0.35); set(out.kR, 0.8 * b); out.ps[1] = b * 0.18; break; }
+    case 'gorille': { const s = Math.sin(t * 14); set(out.aL, -1.0 - Math.max(0, s) * 0.45, -0.6, 0.45); set(out.eL, -1.9); set(out.aR, -1.0 - Math.max(0, -s) * 0.45, 0.6, -0.45); set(out.eR, -1.9); set(out.tor, -0.15); set(out.hd, -0.35); out.ps[1] = b * 0.12; break; }
+    case 'chevalier': set(out.aR, -2.7 + Math.sin(t * 9) * 0.3, 0, -0.3); set(out.eR, -0.3); set(out.aL, -1.4, -0.3, 0.3); set(out.eL, -1.3); out.ps[1] = b * 0.15; break;
     case 'toaster': { const s = Math.sin(t * 6); set(out.aL, -1.6 + s, 0, 0.3); set(out.aR, -1.6 - s, 0, -0.3); set(out.eL, -1.5); set(out.eR, -1.5); set(out.tor, 0, s * 0.35); out.ps[1] = b * 0.2; break; }
   }
 }
