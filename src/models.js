@@ -702,10 +702,10 @@ function buildCosmo(mat) {
   finalize(m.root, mat); return m;
 }
 // 13. ALI : maillot de Paris, chaussettes et claquettes
-export function claquetteParts(b, k = 1, p = [0, 0, 0]) {
+export function claquetteParts(b, k = 1, p = [0, 0, 0], C = ['#12306e', '#3f6fd0', '#e0243c', '#ffffff']) {
   const at = (x, y, z) => [p[0] + x * k, p[1] + y * k, p[2] + z * k];
-  part(b, box(0.26 * k, 0.07 * k, 0.6 * k, 0.03 * k), '#12306e', at(0, 0, 0)); part(b, box(0.22 * k, 0.03 * k, 0.54 * k, 0.012 * k), '#3f6fd0', at(0, 0.04, 0));
-  for (const [z, w, c, r] of [[0.1, 0.2, '#e0243c', 0.135], [0.1, 0.06, '#ffffff', 0.145]]) part(b, new THREE.CylinderGeometry(r * k, r * k, w * k, 12, 1, false, Math.PI / 2, Math.PI), c, at(0, 0.03, z), [-Math.PI / 2, 0, 0]);
+  part(b, box(0.26 * k, 0.07 * k, 0.6 * k, 0.03 * k), C[0], at(0, 0, 0)); part(b, box(0.22 * k, 0.03 * k, 0.54 * k, 0.012 * k), C[1], at(0, 0.04, 0));
+  for (const [z, w, c, r] of [[0.1, 0.2, C[2], 0.135], [0.1, 0.06, C[3], 0.145]]) part(b, new THREE.CylinderGeometry(r * k, r * k, w * k, 12, 1, false, Math.PI / 2, Math.PI), c, at(0, 0.03, z), [-Math.PI / 2, 0, 0]);
 }
 function buildAli(mat) {
   const m = makeRig({ leg: 0.68, foot: 0.09, torso: 0.62, sw: 0.3, sy: 0.48, hw: 0.15, arm: 0.68, c: 0.92 }), J = m.J, navy = '#17357c', deep = '#0f2558', red = '#e0243c', white = '#ffffff', skin = '#d99a68', skin2 = '#b87848', hair = '#1c1418';
@@ -732,7 +732,7 @@ function buildAli(mat) {
   J.wp.rotation.x = 2.4; claquetteParts(J.wp, 1.15, [0, 0, 0]); J.wp.userData.parts.splice(0).forEach(g => { g.rotateX(-Math.PI / 2); g.translate(0, 0.3, 0); J.wp.userData.parts.push(g); });
   m.wpBase = 2.4; m.tip = [0, 0.6, 0]; finalize(m.root, mat); return m;
 }
-export function propClaquette(mat, k = 1.4) { const r = new THREE.Group(), b = bone(r); claquetteParts(b, k); finalize(r, mat, true, false); return r; }
+export function propClaquette(mat, k = 1.4, C) { const r = new THREE.Group(), b = bone(r); claquetteParts(b, k, undefined, C); finalize(r, mat, true, false); return r; }
 // navire de l'abordage, avant vers +Z
 export function propShip(mat) {
   const r = new THREE.Group(), b = bone(r), w = '#8a5230', gold = '#ffc93c';

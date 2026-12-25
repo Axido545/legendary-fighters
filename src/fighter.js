@@ -28,7 +28,7 @@ export class Fighter {
     this.reset(0, 0, 0);
   }
   reset(x, z, yaw) {
-    this.pos.set(x, 0, z); this.vel.set(0, 0, 0); this.yaw = yaw; this.hp = this.maxHp = Math.round(this.def.hp * 1.65); this.energy = 25; this.cdL = 0; this.cdDodge = 0;
+    this.pos.set(x, 0, z); this.vel.set(0, 0, 0); this.yaw = yaw; this.hp = this.maxHp = Math.round(this.def.hp * 1.65); this.energy = 25; this.cdS = 10; this.cdL = 0; this.cdDodge = 0;
     this.inv = 0; this.combo = 0; this.comboT = 0; this.juggle = 0; this.stagger = 0; this.flash = 0; this.sMul = 1; this.sTo = 1; this.giant = 0; this.inked = 0; this.frozen = 0; this.t = rand(0, 9); this.ph = 0; this.buf = {}; this.mx = this.mz = 0;
     this.dealt = 0; this.target = null; this.expr = 'ready'; this.blinkT = rand(1, 4); this.setState('free'); this.cur.rg[0] = this.cur.rg[1] = this.cur.rg[2] = 0; this.cur.lie[0] = 0; this.readyRang = false;
   }
@@ -39,6 +39,7 @@ export class Fighter {
     if (SKINS[key]) { A[key] ||= buildAcc(this.m, key, this.mat); for (const b of A[key]) b.visible = true; }
   }
   get ult() { return SKINS[this.skin]?.u || this.def.u; }
+  get sx() { return SKINS[this.skin]?.sx; } // attaque suprême : seulement avec certains skins
   get alive() { return this.hp > 0; }
   get r() { return this.def.r * this.sMul; }
   get grounded() { return this.pos.y <= 0.001; }
@@ -50,7 +51,9 @@ export class Fighter {
   press(k) { this.buf[k] = BUFFER; }
   move(x, z) { this.mx = x; this.mz = z; }
 
-  canSuper() { return this.energy >= 100 && !this.giant && this.alive && this.grounded && !this.game.cine && ['free', 'attack'].includes(this.state) && this.game.foes(this).length > 0; }
+  canSupreme() { return !!this.sx && this.cdS <= 0 && this.canCast(); }
+  canSuper() { return this.energy >= 100 && this.canCast(); }
+  canCast() { return !this.giant && this.alive && this.grounded && !this.game.cine && ['free', 'attack'].includes(this.state) && this.game.foes(this).length > 0; }
 
   aim(maxD = 7) {
     const foe = this.game.pickTarget(this, maxD);
@@ -66,6 +69,7 @@ export class Fighter {
   }
   tryActions() {
     const b = this.buf, free = this.state === 'free', inAtk = this.state === 'attack', u = inAtk ? this.st / this.dur : 0;
+    if (b.supreme > 0 && this.canSupreme()) { this.buf = {}; this.game.startSuper(this, this.sx); return; }
     if (b.super > 0 && this.canSuper()) { this.buf = {}; this.game.startSuper(this); return; }
     if (b.dodge > 0 && this.cdDodge <= 0 && this.grounded && (free || (inAtk && (u < 0.3 || u > 0.62) && !this.atk.roll))) {
       this.buf = {}; const l = Math.hypot(this.mx, this.mz); let dx = this.mx / l, dz = this.mz / l;
@@ -110,6 +114,7 @@ export class Fighter {
   update(dt) {
     const G = this.game; this.st += dt; this.t += dt;
     for (const k in this.buf) this.buf[k] -= dt;
+    if (this.cdS > 0 && G.phase === 'fight') { this.cdS = Math.max(0, this.cdS - dt); if (!this.cdS && this.sx && G.player === this) { sfx('ready'); G.ui.toast('Attaque suprême prête : I'); } }
     this.cdL = Math.max(0, this.cdL - dt); this.cdDodge = Math.max(0, this.cdDodge - dt); this.inv = Math.max(0, this.inv - dt); this.inked = Math.max(0, this.inked - dt); this.frozen = Math.max(0, this.frozen - dt);
     if (this.comboT > 0) this.comboT -= dt; if ((this.juggleT -= dt) < 0) this.juggle = 0; if ((this.staggerT -= dt) < 0) this.stagger = 0;
     this.sMul = damp(this.sMul, this.sTo, 9, dt);

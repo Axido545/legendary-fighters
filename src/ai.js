@@ -31,6 +31,7 @@ export class AI {
     const reach = f.def.j[0].reach + f.def.j[0].rad * 0.5;
     if (this.think <= 0) {
       this.think = c.think * rand(0.7, 1.5); const r = Math.random();
+      if (f.sx && r < 0.5 * c.aggr && f.canSupreme()) { f.press('supreme'); return; }
       if (f.energy >= 100 && r < 0.5 * c.aggr && f.canSuper()) { f.press('super'); return; }
       const crowd = G.fighters.filter(o => o !== f && o.team === f.team && o.state === 'attack' && o.target === e).length, busy = crowd >= (e === G.player ? (c.aggr > 0.9 ? 2 : 1) : 2);
       const L = f.def.l; if (f.cdL <= 0 && gap > L.range[0] && gap < L.range[1] && Math.random() < 0.5 * c.aggr) { f.press('special'); this.mode = 'approach'; return; }

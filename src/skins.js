@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { bone, part, glow, spike, dang, finalize, sph, cyl, cone, box, tor } from './models.js';
 
-export const RARITY = { rare: { n: 'Rare', c: '#2f9e5a' }, epique: { n: 'Épique', c: '#8a3fd0' }, legendaire: { n: 'Légendaire', c: '#e08a00' }, mythique: { n: 'Mythique', c: '#d1122f' }, or: { n: 'Or', c: '#a8740a' } };
+export const RARITY = { rare: { n: 'Rare', c: '#2f9e5a' }, epique: { n: 'Épique', c: '#8a3fd0' }, legendaire: { n: 'Légendaire', c: '#e08a00' }, mythique: { n: 'Mythique', c: '#d1122f' }, divin: { n: 'Divin', c: '#1f5fd0' }, or: { n: 'Or', c: '#a8740a' } };
 const FLAT = [Math.PI / 2, 0, 0], GOLD = '#ffc93c';
 
 // ---------- accessoires communs ----------
@@ -28,6 +28,16 @@ function sword(b, x, tilt, grip) {
 const S = [
   // ---------- boutique ----------
   // u et sup : ce skin remplace la super attaque du combattant (voir SUPERS dans powers.js)
+  // sx : attaque suprême, en plus des quatre autres (touche I), rechargée toutes les cd secondes
+  { id: 'supreme', f: 'ali', name: 'Ali Suprême', rar: 'divin', price: 10000000000, desc: 'Il a une attaque de plus que tout le monde : la Claquette Suprême, qui écrase toute l’arène !', spark: ['#ffe97a', '#ffffff', '#7fe9ff'], sx: { n: 'Claquette Suprême', s: 'Suprême', color: '#ffe14a', cd: 25 },
+    map: { '#17357c': '#fffaf0', '#0f2558': '#f2c14a', '#e0243c': '#ffc22e', '#12306e': '#ffc22e', '#3f6fd0': '#fff0a0' },
+    acc(m) {
+      const h = bone(m.J.hd), t = bone(m.J.tor), o = bone(m.J.tor, [0, 0.62, -0.62]), out = [h, t, o]; crown(h, 0.94, 0.3, 0, '#39c0ff'); glow(h, new THREE.OctahedronGeometry(0.12), '#7fe9ff', [0, 1.42, 0], [0, 0, 0], [0.8, 1.4, 0.8]);
+      // soleil de lumière dans le dos
+      glow(o, tor(0.78, 0.045, Math.PI * 2, 30), '#ffe14a'); glow(o, tor(0.62, 0.02, Math.PI * 2, 28), '#ffffff'); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283, l = i % 2 ? 0.28 : 0.55, g = cone(0.085, l, 4); g.translate(0, l / 2, 0); glow(o, g, i % 2 ? '#7fe9ff' : '#ffe14a', [Math.sin(a) * 0.84, Math.cos(a) * 0.84, 0], [0, 0, -a], [1, 1, 0.45]); } dang(m, o, 0.04, 0.15);
+      for (const k of ['L', 'R']) { const b = bone(m.J['a' + k]), s = k === 'L' ? 1 : -1; out.push(b); part(b, sph(0.2, 14, 9), GOLD, [s * 0.03, 0.05, 0], [0, 0, 0], [1.1, 0.75, 1.1]); spike(b, '#fff0a0', [s * 0.1, 0.12, 0], [s * 0.8, 1, 0], 0.3, 0.08, 5); }
+      part(t, cyl(0.12, 0.12, 0.05, 6), GOLD, [0, 0.36, 0.3], [Math.PI / 2 - 0.1, 0, 0]); glow(t, new THREE.OctahedronGeometry(0.075), '#7fe9ff', [0, 0.36, 0.34]); out.push(cape(m, 0.56, -0.28, 0.95, 1.0, '#fffaf0', '#ffd23e')); return out;
+    } },
   { id: 'kaiju', f: 'bebe', name: 'Sun Roku Kaiju', rar: 'mythique', price: 1000000000, desc: 'Sa super attaque change : il devient un monstre géant et frappe deux fois plus fort !', spark: ['#ff4a1a', '#ffd23e'], u: { n: 'Transformation Kaiju', s: 'Mode Kaiju', color: '#ff5a1e' }, sup: 'kaiju',
     map: { '#ffd0ab': '#6a5a78', '#ff9d94': '#8f7aa0', '#2f9bd8': '#3a2f48', '#ffd23e': '#ff7a1e', '#fffaf0': '#3a2f48', '#ff7a2f': '#3a2f48', '#e23c35': '#ff7a1e', '#fff6df': '#ffb04a', '#17141f': '#ff3a1a', '#ffb592': '#4a3c58' },
     acc(m) {

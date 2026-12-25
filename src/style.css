@@ -206,3 +206,9 @@ kbd{display:inline-grid;place-items:center;min-width:32px;height:32px;padding:0 
 @media(max-width:560px){#shop-tabs button{padding-inline:12px}}
 .ware[data-box] .cof{width:min(46%,130px)}
 @media(max-height:480px){.inbox{font-size:16px;margin-top:4px}}
+/* rareté Divin et bouton de l'attaque suprême */
+.ware.div{border-color:#ffc22e;background:#0d2f86}.ware.div.sel{border-color:var(--ink)}.ware.div span{background:linear-gradient(100deg,#1f5fd0,#1287b8 50%,#1f5fd0)}
+#acts [data-act=supreme]{background:#1f5fd0;border-color:#ffd23e;width:124px}#acts [data-act=supreme].ready{background:#fff3b0;color:var(--ink)}
+@media(max-width:1000px){#acts [data-act=supreme]{width:100px}}
+.touch #acts [data-act=supreme]{width:68px;order:-1;grid-column:1}
+@media(max-aspect-ratio:1/1){.touch #acts [data-act=supreme]{order:0;grid-column:1/-1;width:100%;height:54px;border-radius:27px}}

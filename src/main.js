@@ -56,7 +56,7 @@ class Game {
       f.root.updateMatrixWorld(true); f.m.J.hd.getWorldPosition(v); const big = { ogre: 4.0, toaster: 3.5, maitre: 3.35, poulpe: 3.9, bebe: 3.8, mamie: 3.3, feu: 3.9, glace: 3.8, eclair: 3.9, pirate: 3.7, requin: 4.1, cosmo: 3.7, ali: 3.6 }[f.id], dy = { ogre: 0.42, poulpe: 0.52, bebe: 0.5, toaster: 0.42, maitre: 0.36, mamie: 0.5, feu: 0.52, glace: 0.42, eclair: 0.46, pirate: 0.44, requin: 0.4, cosmo: 0.42, ali: 0.44 }[f.id];
       cam.position.set(v.x + 0.5, v.y + dy + 0.15, v.z + big); cam.lookAt(v.x, v.y + dy, v.z); 
       const out = this.portraits[f.id] = {}; // tenue de base en dernier : c'est elle qui reste
-      for (const key of ['or', ...skinsOf(f.id).map(s => s.id), null]) { f.setSkin(key); for (let i = 0; i < 2; i++) f.animate(0.05); f.root.updateMatrixWorld(true); const up = SKINS[key]?.acc ? 0.16 : 0; cam.position.set(v.x + 0.5, v.y + dy + 0.15 + up, v.z + big + up * 3.4); cam.lookAt(v.x, v.y + dy + up, v.z); sc.background.set(key === 'or' ? '#7a4a12' : key ? { rare: '#23704a', epique: '#5b2a94', legendaire: '#b26a08', mythique: '#8f0f26' }[SKINS[key].rar] : f.def.bg); R.render(sc, cam); out[key || 'base'] = R.domElement.toDataURL('image/jpeg', 0.86); }
+      for (const key of ['or', ...skinsOf(f.id).map(s => s.id), null]) { f.setSkin(key); for (let i = 0; i < 2; i++) f.animate(0.05); f.root.updateMatrixWorld(true); const up = SKINS[key]?.acc ? 0.16 : 0; cam.position.set(v.x + 0.5, v.y + dy + 0.15 + up, v.z + big + up * 3.4); cam.lookAt(v.x, v.y + dy + up, v.z); sc.background.set(key === 'or' ? '#7a4a12' : key ? { rare: '#23704a', epique: '#5b2a94', legendaire: '#b26a08', mythique: '#8f0f26', divin: '#123a9a' }[SKINS[key].rar] : f.def.bg); R.render(sc, cam); out[key || 'base'] = R.domElement.toDataURL('image/jpeg', 0.86); }
       this.scene.add(f.root);
     }
   }
@@ -158,8 +158,9 @@ class Game {
     this.player = A[0]; this.phase = 'intro'; this.phT = 0; this.paused = false; this.fightTime = 0; this.combo = { n: 0, t: 0, dmg: 0, best: 0 }; this.koCount = [0, 0]; this.swapT = 0; this.camSnap = true; this.ui.startHud(); initAudio();
     this.fighters.forEach((f, i) => { f.setState('taunt', 1.6 + (i % 3) * 0.15); });
   }
-  startSuper(f) {
-    f.energy = 0; f.vel.set(0, 0, 0); f.aim(30); f.setState('super'); f.inv = 3; this.cine = { f, t: 0, dur: f === this.player ? 1.15 : 0.95, side: Math.random() < 0.5 ? 1 : -1 }; sfx('charge'); this.ui.banner(f); this.camSnap = true;
+  // sx : attaque suprême, elle a sa propre recharge et garde la jauge jaune
+  startSuper(f, sx = null) {
+    if (sx) f.cdS = sx.cd; else f.energy = 0; f.vel.set(0, 0, 0); f.aim(30); f.setState('super'); f.inv = 3; this.cine = { f, sx, u: sx || f.ult, t: 0, dur: f === this.player ? 1.15 : 0.95, side: Math.random() < 0.5 ? 1 : -1 }; sfx('charge'); this.ui.banner(f, this.cine.u); this.camSnap = true;
   }
   strike(f, s, h, set) {
     for (const e of this.foes(f)) { if (set.has(e) || !e.touches(s)) continue; set.add(e); if (e.hurt(f, h, f.pos.x, f.pos.z) === 'hit') { const c = e.center(new THREE.Vector3()); c.x += (f.pos.x - e.pos.x) * 0.25; c.z += (f.pos.z - e.pos.z) * 0.25; this.impact(f, e, h, c); } }
@@ -188,7 +189,7 @@ class Game {
   // ---------- contrôles ----------
   bindKeys() {
     const MOVE = { z: 'up', w: 'up', arrowup: 'up', s: 'down', arrowdown: 'down', q: 'left', a: 'left', arrowleft: 'left', d: 'right', arrowright: 'right' };
-    const ACT = { ' ': 'jump', j: 'punch', k: 'kick', l: 'special', u: 'super', shift: 'dodge' };
+    const ACT = { ' ': 'jump', j: 'punch', k: 'kick', l: 'special', u: 'super', i: 'supreme', shift: 'dodge' };
     addEventListener('keydown', e => {
       if (['menu', 'end', 'chest', 'shop'].includes(this.phase) || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase();
       if (k === 'escape' || k === 'p') { if (!e.repeat) this.pause(!this.paused); e.preventDefault(); return; } if (this.paused) return;
@@ -198,7 +199,7 @@ class Game {
     addEventListener('blur', () => { this.input.keys.clear(); }); document.addEventListener('visibilitychange', () => { if (document.hidden) this.pause(true); });
     addEventListener('pointerdown', () => initAudio(), true); addEventListener('keydown', () => initAudio(), true);
   }
-  act(k) { if (this.phase !== 'fight' || this.paused || !this.player?.alive) return; if (k === 'super' && this.player.energy < 100) { this.ui.deny('super'); return; } if (k === 'special' && this.player.cdL > 0.2) { this.ui.deny('special'); } this.player.press(k); }
+  act(k) { if (this.phase !== 'fight' || this.paused || !this.player?.alive) return; if (k === 'super' && this.player.energy < 100) { this.ui.deny('super'); return; } if (k === 'supreme' && (!this.player.sx || this.player.cdS > 0)) { if (this.player.sx) this.ui.deny('supreme'); return; } if (k === 'special' && this.player.cdL > 0.2) { this.ui.deny('special'); } this.player.press(k); }
   toggleCam() { this.camMode ^= 1; store.set('lf-cam', this.camMode); this.ui.toast(this.camMode ? 'Caméra derrière ton équipe' : 'Caméra arcade'); }
   pause(on) { if (!['fight', 'intro'].includes(this.phase) || on === this.paused) return; this.paused = on; this.input.keys.clear(); this.input.jx = this.input.jy = 0; this.ui.pause(on); }
   playerMove() {
@@ -210,8 +211,8 @@ class Game {
   // ---------- simulation ----------
   step(dt) {
     if (this.cine) {
-      const c = this.cine, f = c.f; c.t += dt; f.st += dt; f.t += dt; f.animate(dt); const p = f.center(); this.fx.gather(p, f.ult.color, 4, 2.6); this.fx.aura(f.pos, f.ult.color, f.def.h * 1.3, f.r * 1.5, 3, 0.7);
-      if (c.t >= c.dur) { this.cine = null; f.setState('free'); f.inv = 0.6; this.fx.explosion(p, f.ult.color, 2, true); const ef = SUPERS[SKINS[f.skin]?.sup || f.id](this, f); ef.owner = f; this.effects.push(ef); this.camSnap = true; } return;
+      const c = this.cine, f = c.f; c.t += dt; f.st += dt; f.t += dt; f.animate(dt); const p = f.center(); this.fx.gather(p, c.u.color, 4, 2.6); this.fx.aura(f.pos, c.u.color, f.def.h * 1.3, f.r * 1.5, 3, 0.7);
+      if (c.t >= c.dur) { this.cine = null; f.setState('free'); f.inv = 0.6; this.fx.explosion(p, c.u.color, 2, true); const ef = SUPERS[c.sx ? 'supreme' : SKINS[f.skin]?.sup || f.id](this, f); ef.owner = f; this.effects.push(ef); this.camSnap = true; } return;
     }
     this.fightTime += this.phase === 'fight' ? dt : 0;
     if (this.phase === 'fight') {

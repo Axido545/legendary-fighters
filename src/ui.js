@@ -19,7 +19,7 @@ const el = (cls, html = '', tag = 'div') => { const e = document.createElement(t
 const v = new THREE.Vector3();
 const STAT = ['Vie', 'Vitesse', 'Puissance'];
 
-const money = n => n >= 1e9 ? `${fr(n / 1e9)} milliard` : fr(n), INF = '<span class="inf" role="img" aria-label="infini">∞</span>';
+const money = n => n >= 1e9 ? `${fr(n / 1e9)} milliard${n >= 2e9 ? 's' : ''}` : fr(n), INF = '<span class="inf" role="img" aria-label="infini">∞</span>';
 const cupN = () => bag.inf ? '<span class="inf" role="img" aria-label="infini">∞</span>' : short(bag.cups);
 export class UI {
   constructor(G) {
@@ -119,7 +119,7 @@ export class UI {
   }
   pickSkin(o) { this.ware = o; if (this.G.phase === 'shop') this.G.tryOn(o.f, o.key); else this.G.toShop(o.f, o.key); this.shop(); }
   // état de chaque vignette : choisie, portée, possédée
-  marks(f, key) { $$('.ware[data-key]').forEach(e => { const F = e.dataset.f, K = e.dataset.key, s = SKINS[K], have = owns(F, K), w = skinOf(F) === K; e.classList.toggle('sel', F === f && K === key); e.classList.toggle('on', w); e.classList.toggle('own', have); e.classList.toggle('myth', s?.rar === 'mythique'); e.querySelector('em').innerHTML = w ? 'Porté' : have ? 'À toi' : priceOf(K) ? `<i class="coin"></i>${money(priceOf(K))}` : s.box ? 'Coffre' : `${PASSES[s.in].n} ${s.pass}`; }); }
+  marks(f, key) { $$('.ware[data-key]').forEach(e => { const F = e.dataset.f, K = e.dataset.key, s = SKINS[K], have = owns(F, K), w = skinOf(F) === K; e.classList.toggle('sel', F === f && K === key); e.classList.toggle('on', w); e.classList.toggle('own', have); e.classList.toggle('myth', s?.rar === 'mythique'); e.classList.toggle('div', s?.rar === 'divin'); e.querySelector('em').innerHTML = w ? 'Porté' : have ? 'À toi' : priceOf(K) ? `<i class="coin"></i>${money(priceOf(K))}` : s.box ? 'Coffre' : `${PASSES[s.in].n} ${s.pass}`; }); }
   shop() {
     this.bank(); $$('#shop-tabs button').forEach(e => e.setAttribute('aria-pressed', e.dataset.k === this.shopTab)); if (this.ware.box) { this.boxPanel(this.ware.box); return; }
     const { f, key } = this.ware, s = SKINS[key], own = owns(f, key), on = skinOf(f) === key, p = priceOf(key), b = $('#shop-buy'), R = RARITY[s?.rar || 'or'];
@@ -161,13 +161,13 @@ export class UI {
     this.floats.forEach(f => { f.t = 9; f.e.style.opacity = 0; }); this.setPlayer(); this.kos();
     this.msg(MAP_NAMES[G.mapKey], 'soft', 2.6);
   }
-  setPlayer() { const p = this.G.player; for (const [f, c] of this.cards) c.c.classList.toggle('me', f === p); const d = p.def; const L = { punch: d.j[0].n, kick: d.k.n, special: d.l.n, super: p.ult.s || p.ult.n }; for (const k in L) $(`#acts [data-act=${k}] span`).textContent = L[k]; $('#acts').style.setProperty('--c', d.color); this.arrow.textContent = 'TOI'; }
+  setPlayer() { const p = this.G.player; for (const [f, c] of this.cards) c.c.classList.toggle('me', f === p); const d = p.def; const L = { punch: d.j[0].n, kick: d.k.n, special: d.l.n, super: p.ult.s || p.ult.n }; for (const k in L) $(`#acts [data-act=${k}] span`).textContent = L[k]; const X = $('#acts [data-act=supreme]'); X.hidden = !p.sx; $('#acts').classList.toggle('five', !!p.sx); if (p.sx) X.querySelector('span').textContent = p.sx.s; $('#acts').style.setProperty('--c', d.color); this.arrow.textContent = 'TOI'; }
   kos() { const k = this.G.koCount; $('#ko').innerHTML = `<b>${k[0]}</b><span>KO</span><b>${k[1]}</b>`; }
   ko(f) { this.kos(); this.cards.get(f).c.classList.add('dead'); this.msg(`${f.def.short} est KO !`, f.team ? 'good' : 'bad', 1.5); }
   fight() { this.msg('COMBAT !', 'huge', 1.3); }
   msg(t, cls, dur) { const m = el('m ' + cls); m.textContent = t; $('#msg').replaceChildren(m); clearTimeout(this.mt); this.mt = setTimeout(() => m.remove(), dur * 1000); }
   toast(t) { const m = $('#toast'); m.textContent = t; m.classList.remove('on'); void m.offsetWidth; m.classList.add('on'); }
-  banner(f) { const c = $('#cut'); c.innerHTML = `<img alt="" src="${this.G.face(f)}"><div><small>${f.def.name}</small><strong>${f.ult.n}</strong></div>`; c.style.setProperty('--c', f.def.color); c.className = ''; void c.offsetWidth; c.className = 'on' + (f.team ? ' r' : ''); }
+  banner(f, u = f.ult) { const c = $('#cut'); c.innerHTML = `<img alt="" src="${this.G.face(f)}"><div><small>${f.def.name}</small><strong>${u.n}</strong></div>`; c.style.setProperty('--c', f.def.color); c.className = ''; void c.offsetWidth; c.className = 'on' + (f.team ? ' r' : ''); }
   combo(n, dmg) { const c = $('#combo'); if (!n) { c.className = ''; return; } c.innerHTML = `<b>${n}</b> coups<small>${dmg} dégâts</small>`; c.className = ''; void c.offsetWidth; c.className = 'on'; }
   deny(a) { const b = $(`#acts [data-act=${a}]`); b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); }
   float(f, t, cls) { const o = this.floats[this.fi]; this.fi = (this.fi + 1) % this.floats.length; o.t = 0; o.x = f.pos.x + (Math.random() - 0.5) * 0.9; o.y = f.pos.y + f.def.h * 0.85 * f.sMul; o.z = f.pos.z; o.e.textContent = t; o.e.className = 'float ' + cls; }
@@ -198,6 +198,6 @@ export class UI {
     for (const [f, o] of this.heads) { const p = f.alive && inFight && this.project(f.pos.x, f.pos.y + (f.def.h * f.def.scale + 0.62) * f.sMul, f.pos.z); if (!p) { o.e.style.opacity = 0; continue; } o.e.style.opacity = 1; o.e.style.transform = `translate(-50%,-100%) translate(${p[0]}px,${p[1]}px)`; if (f.hp !== o.hp) { o.hp = f.hp; o.b.style.transform = `scaleX(${f.hp / f.maxHp})`; } if (f === G.player) this.arrow.style.transform = `translate(-50%,-100%) translate(${p[0]}px,${p[1] - 14 - Math.abs(Math.sin(G.time * 5)) * 7}px)`; }
     this.arrow.style.opacity = G.player?.alive ? 1 : 0;
     for (const o of this.floats) { if (o.t > 0.9) { if (o.t < 8) { o.t = 9; o.e.style.opacity = 0; } continue; } o.t += dt; const p = this.project(o.x, o.y + o.t * 1.5, o.z); if (p) { const s = o.t < 0.12 ? 0.6 + o.t * 7 : 1.44 - Math.min(0.44, (o.t - 0.12) * 3); o.e.style.transform = `translate(-50%,-50%) translate(${p[0]}px,${p[1]}px) scale(${s})`; o.e.style.opacity = o.t > 0.6 ? (0.9 - o.t) / 0.3 : 1; } }
-    const p = G.player; if (p) { const L = $('#acts [data-act=special]'), U = $('#acts [data-act=super]'), D = $('#acts [data-act=dodge]'); L.style.setProperty('--cd', p.cdL / p.def.l.cd); U.style.setProperty('--cd', 1 - p.energy / 100); U.classList.toggle('ready', p.energy >= 100 && p.alive); D.style.setProperty('--cd', p.cdDodge / 0.85); }
+    const p = G.player; if (p) { const L = $('#acts [data-act=special]'), U = $('#acts [data-act=super]'), D = $('#acts [data-act=dodge]'); L.style.setProperty('--cd', p.cdL / p.def.l.cd); U.style.setProperty('--cd', 1 - p.energy / 100); U.classList.toggle('ready', p.energy >= 100 && p.alive); D.style.setProperty('--cd', p.cdDodge / 0.85); if (p.sx) { const X = $('#acts [data-act=supreme]'); X.style.setProperty('--cd', p.cdS / p.sx.cd); X.classList.toggle('ready', p.cdS <= 0 && p.alive); } }
   }
 }

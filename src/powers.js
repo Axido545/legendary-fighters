@@ -256,6 +256,28 @@ export const SUPERS = {
       }, dispose() { L.forEach(o => G.scene.remove(o.m)); if (big) G.scene.remove(big); },
     };
   },
+  // Claquette Suprême : une pluie de claquettes en or, puis une claquette géante qui écrase toute l'arène
+  supreme(G, f) {
+    const p = props(), Y = '#ffe14a', N = 12, L = []; p.gold ||= propClaquette(toon(), 1.45, ['#c9780a', '#ffd23e', '#fff0a0', '#ffffff']); let t = 0, next = 0.9, n = 0, big = null, done = 0; f.setState('scripted'); f.sClip = 'raise'; f.sU = 1; f.inv = 99; f.glowC = Y; sfx('charge');
+    for (let i = 0; i < N; i++) { const m = p.gold.clone(); G.scene.add(m); L.push({ m, a: i / N * 6.283, s: 0 }); }
+    G.fx.column(f.pos, Y, 1.5, 14, 1.4);
+    return {
+      update(dt) {
+        t += dt; if (!f.alive) return true; const T = G.foes(f); if (!done) { G.fx.aura(f.pos, Y, 4, 1.4, 3, 1); if (!T.length) return true; }
+        L.forEach(o => {
+          if (o.s === 2) return; const q = o.m.position; o.m.rotation.y += 16 * dt;
+          if (!o.s) { const a = o.a + t * 6, r = Math.min(1, t * 2) * 2.3; q.set(f.pos.x + Math.cos(a) * r, 1.4 + Math.min(1, t * 1.4) * 2 + Math.sin(a * 2) * 0.3, f.pos.z + Math.sin(a) * r); G.fx.spark(q, [Y, '#ffffff'], 1, { v: 0.3, life: 0.3, s: 0.3 }); return; }
+          q.x += (o.x - q.x) * Math.min(1, dt * 9); q.z += (o.z - q.z) * Math.min(1, dt * 9); o.v += 60 * dt; q.y -= o.v * dt; G.fx.spark(q, [Y, '#ffffff', '#7fe9ff'], 2, { v: 0.6, life: 0.35, s: 0.45 });
+          if (q.y < 0.4) { o.s = 2; G.scene.remove(o.m); const c = q.clone().setY(0.4); G.fx.explosion(c, Y, 1.5); G.fx.column(c, Y, 0.4, 8, 0.25); sfx('slap'); area(G, f, c, 1.5, { dmg: 13, kb: 1.5, up: 0, stun: 0.5, slap: true, quiet: true }); }
+        });
+        if (n < N && t > next && T.length) { next = t + 0.1; const o = L[n], e = T[n % T.length]; o.s = 1; o.v = -7; o.m.scale.setScalar(1.8); o.x = e.pos.x + e.vel.x * 0.25; o.z = e.pos.z + e.vel.z * 0.25; G.fx.ring({ x: o.x, y: 0, z: o.z }, Y, 1.5, 0.4, { r0: 1.4 }); sfx('swing'); n++; }
+        if (n === N && !big && !done && t > next + 0.45) { big = p.gold.clone(); big.scale.setScalar(13); big.position.set(0, 26, 0); big.rotation.y = f.yaw; G.scene.add(big); G.fx.ring({ x: 0, y: 0, z: 0 }, '#ff5a3a', 12, 0.9, { r0: 11.6 }); G.fx.ring({ x: 0, y: 0, z: 0 }, Y, 7, 0.9, { r0: 6.7 }); sfx('dragon'); }
+        if (big && !done) { big.position.y -= 30 * dt; if (big.position.y < 0.7) { big.position.y = 0.7; done = t; const c = new THREE.Vector3(0, 0.4, 0); G.fx.explosion(c, Y, 5, true); for (const [r, k, q] of [['#ffffff', 14, 0.6], [Y, 12, 0.8], ['#7fe9ff', 9, 1]]) G.fx.ring(c, r, k, q); G.fx.debris(c, 34, '#ffd23e', 14); for (let i = 0; i < 6; i++) G.fx.column({ x: Math.cos(i * 1.047) * 6, z: Math.sin(i * 1.047) * 6 }, Y, 0.7, 12, 0.6); G.fx.light(c, Y, 200, 0.7); G.fx.shake = 1.2; sfx('boom'); sfx('slap'); sfx('gong'); for (const e of G.foes(f)) { e.inv = 0; e.juggle = 0; } area(G, f, c, 17, { dmg: 260, kb: 9, up: 9, slap: true }); f.setState('free'); f.inv = 0.8; } }
+        if (done && t > done + 0.35) big.position.y -= 3 * dt;
+        return done && t > done + 0.9 || t > 9;
+      }, dispose() { L.forEach(o => G.scene.remove(o.m)); if (big) G.scene.remove(big); f.glowC = null; f.inv = f.alive ? Math.min(f.inv, 0.8) : 0; if (f.state === 'scripted') f.setState('free'); },
+    };
+  },
   // À l'abordage : le navire traverse l'arène deux fois
   pirate(G, f) {
     const p = props(), S = p.ship ||= propShip(toon()), c = new THREE.Vector3(), d = new THREE.Vector3(); let t = 0, n = 0, x = 0; const hit = new Set(); G.scene.add(S);
