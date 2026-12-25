@@ -10,7 +10,7 @@ export const LOOT = {
   difficile: { min: 100, max: 180, gold: 0.12 },
 };
 // codes secrets, utilisables une fois par appareil (majuscules et minuscules acceptées)
-export const CODES = { kahil: { coins: 1000000 }, aylan: { chests: 100 }, maman: { pass: true }, pass: { pass: true }, 67: { chests: 1000 }, 2027: { chests: 1000000 }, 2026: { cups: 1000000 }, piece: { inf: true } };
+export const CODES = { kahil: { coins: 1000000 }, aylan: { chests: 100 }, maman: { pass: true }, pass: { pass: true }, ali: { pass: true }, 67: { chests: 1000 }, 2027: { chests: 1000000 }, 2026: { cups: 1000000 }, piece: { inf: true } };
 // trophées : 10 par partie terminée, et 10 coffres chaque fois qu'on passe un nouveau millier
 export const CUPS = 10, CUP_STEP = 1000, CUP_CHESTS = 10;
 // deux pass avancent ensemble d'une case par partie terminée. Voie gratuite (f) ; voie dorée (p), débloquée avec des pièces du jeu.
