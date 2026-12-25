@@ -114,6 +114,83 @@ const S = [
   { id: 'champion', f: 'ali', name: 'Ali Champion', rar: 'legendaire', price: 6000, desc: 'La couronne, la médaille et les claquettes de gala.',
     map: { '#17357c': '#1b1824', '#0f2558': '#0f0d15', '#e0243c': '#f2c14a', '#12306e': '#1b1824', '#3f6fd0': '#f2c14a' },
     acc(m) { const h = bone(m.J.hd), t = bone(m.J.tor), d = bone(m.J.tor, [0, 0.52, 0.27]); crown(h, 0.98, 0.25); for (const s of [1, -1]) part(t, box(0.06, 0.3, 0.03, 0.01), '#3f7be8', [s * 0.07, 0.42, 0.33], [-0.1, 0, s * -0.42]); part(d, cyl(0.105, 0.105, 0.035, 16), GOLD, [0, -0.27, 0.09], FLAT); part(d, cyl(0.06, 0.06, 0.045, 12), '#fff0a0', [0, -0.27, 0.09], FLAT); dang(m, d, 0.08, 0.3); return [h, t, d]; } },
+  // ---------- à gagner seulement dans les coffres épiques et mythiques ----------
+  { id: 'megalodon', f: 'requin', name: 'Mégalodon', rar: 'mythique', box: true, desc: 'Le plus grand requin de tous les temps. Sa super attaque le rend géant !', spark: ['#3fe9ff', '#2a5cff'], u: { n: 'Transformation Mégalodon', s: 'Mode Méga', m: 'Mégalodon', color: '#2ab8ff' }, sup: 'kaiju',
+    map: { '#3f86c9': '#1c2740', '#2b5f9c': '#0f1628', '#ff6a3e': '#19e0ff', '#7d8796': '#19e0ff', '#aab6c4': '#c8fbff', '#1f4a7e': '#0a1020' },
+    acc(m) {
+      const h = bone(m.J.hd), t = bone(m.J.tor), out = [h, t];
+      for (const [y, z, l, r] of [[0.72, -0.3, 0.55, 0.16], [0.4, -0.42, 0.85, 0.22], [0.06, -0.4, 0.55, 0.16]]) { const g = cone(r, l, 4); g.translate(0, l / 2, 0); glow(t, g, '#19e0ff', [0, y, z], [-1.05, 0, 0], [0.45, 1, 1]); }
+      for (const s of [1, -1]) { spike(h, '#1c2740', [s * 0.2, 0.72, -0.05], [s * 0.35, 1, -0.3], 0.5, 0.13, 5); for (let i = 0; i < 2; i++) glow(t, box(0.2, 0.035, 0.03, 0.01), '#19e0ff', [s * 0.3, 0.5 - i * 0.13, 0.46], [-0.1, s * 0.5, s * 0.35]); }
+      let b = bone(m.J.hips, [0, 0.04, -0.34]); b.rotation.x = 1.25; out.push(b);
+      for (let i = 0; i < 3; i++) { if (i) { b = bone(b, [0, -0.3, 0]); b.rotation.x = -0.22; } part(b, cyl(0.22 - i * 0.055, 0.165 - i * 0.055, 0.34, 10), i % 2 ? '#0f1628' : '#1c2740', [0, -0.14, 0]); dang(m, b, 0.16, 0.35, -i); }
+      spike(b, '#19e0ff', [0, -0.26, 0], [0, -0.7, -1], 0.5, 0.12, 4); spike(b, '#19e0ff', [0, -0.26, 0], [0, -0.7, 1], 0.38, 0.1, 4); return out;
+    } },
+  { id: 'phenix', f: 'feu', name: 'Feu Phénix', rar: 'legendaire', box: true, desc: 'Il renaît de ses cendres. Pratique, il s’assoit souvent dessus.', spark: ['#ffe14a', '#ff5a2a'],
+    map: { '#ff7a1e': '#e0243c', '#ffd23e': '#ffe97a', '#ff9238': '#ff5a3e', '#ff6a2a': '#c8142e', '#e06a1e': '#b81a2e', '#7a1a0c': '#5a0a24', '#8f1200': '#6a0a28', '#c8302b': '#f2b632', '#8f1f1a': '#c88a1e', '#3b2229': '#4a1024', '#54303a': '#7a1a34' },
+    acc(m) {
+      const t = bone(m.J.tor), out = [t]; for (const s of [1, -1]) { const w = bone(m.J.tor, [s * 0.12, 0.42, -0.26]); w.rotation.y = s * 0.35; [[0.45, 1.15, '#ffe14a'], [0.8, 1.2, '#ff9a1e'], [1.15, 1.05, '#ff5a2a'], [1.5, 0.82, '#e0243c'], [1.85, 0.58, '#b81a2e']].forEach(([a, l, c], i) => { const g = cone(0.13, l, 5); g.translate(0, l / 2, 0); glow(w, g, c, [0, 0, i * 0.02], [0, 0, -s * a], [1, 1, 0.4]); }); dang(m, w, 0.22, 0.45, s); out.push(w); }
+      const q = bone(m.J.hips, [0, 0, -0.22]); q.rotation.x = 0.75; for (const [a, l, c] of [[0, 0.95, '#ffe14a'], [0.35, 0.8, '#ff9a1e'], [-0.35, 0.8, '#ff9a1e']]) { const g = cone(0.1, l, 5); g.rotateX(Math.PI); g.translate(0, -l / 2, 0); glow(q, g, c, [0, 0, 0], [0, 0, a], [1, 1, 0.5]); } dang(m, q, 0.2, 0.5); out.push(q);
+      part(t, new THREE.OctahedronGeometry(0.1), GOLD, [0, 0.42, 0.3], [0, 0, 0], [1, 1.3, 0.6]); return out;
+    } },
+  { id: 'sorcier', f: 'maitre', name: 'Papi Sorcier', rar: 'legendaire', box: true, desc: 'Abracadabra ! Il a encore perdu ses lunettes.', spark: ['#ffe97a', '#a06bff'],
+    map: { '#17736f': '#2f3fa8', '#f2b632': '#ffd23e', '#c8302b': '#ffd23e', '#efe6d2': '#3f56c8', '#8f2320': '#ffd23e', '#e8bd5c': '#24307e', '#a87427': '#ffd23e', '#c4933c': '#2f3fa8', '#a9722f': '#5a3a24' },
+    acc(m) {
+      const h = bone(m.J.hd), p = bone(m.J.hd, [0, 1.42, -0.14]), o = bone(m.J.tor, [0.72, 0.85, 0.1]); part(h, cone(0.3, 0.75, 14), '#2f3fa8', [0, 1.14, -0.1], [-0.12, 0, 0]); part(p, cone(0.12, 0.4, 10), '#24307e', [0, 0.12, -0.08], [-0.75, 0, 0]); glow(p, new THREE.OctahedronGeometry(0.1), '#ffe97a', [0, 0.26, -0.24], [0, 0, 0], [0.8, 1.3, 0.8]); dang(m, p, 0.15, 0.5);
+      for (const [x, y, z] of [[0.12, 1.02, 0.12], [-0.13, 1.14, 0.06], [0.05, 1.28, 0.02]]) glow(h, new THREE.OctahedronGeometry(0.05), '#ffe97a', [x, y, z]);
+      glow(o, sph(0.17, 14, 10), '#a06bff', [0, 0, 0]); glow(o, sph(0.07, 10, 8), '#ffffff', [0.05, 0.06, 0.13]); glow(o, tor(0.27, 0.022, Math.PI * 2, 24), '#ffe97a', [0, 0, 0], [1.2, 0.35, 0]); dang(m, o, 0.1, 0.3); return [h, p, o];
+    } },
+  { id: 'kraken', f: 'poulpe', name: 'Poulpe Kraken', rar: 'legendaire', box: true, desc: 'La terreur des profondeurs. Il a peur du noir, mais chut.', spark: ['#3fffc8', '#2a7cff'],
+    map: { '#8e45c9': '#17647a', '#c98cf0': '#3fd8c0', '#ffc2e2': '#b8fff0', '#232a52': '#0a2234', '#4a58a0': '#ffc93c', '#ff3b5c': '#3fffc8', '#5a2490': '#0c3a4e', '#d9e2ec': '#ffc93c' },
+    acc(m) {
+      const h = bone(m.J.hd), out = [h]; crown(h, 1.4, 0.27, 0, '#19c8b0');
+      [[0.5, 0.55, 1], [1.15, 0.3, 0.9], [-0.5, 0.55, 1], [-1.15, 0.3, 0.9]].forEach(([a, y, k], n) => { let b = bone(m.J.tor, [Math.sin(a) * 0.2, y, -0.3]); b.rotation.z = -a; b.rotation.x = -0.35; out.push(b); for (let i = 0; i < 4; i++) { if (i) { b = bone(b, [0, 0.27 * k, 0]); b.rotation.z = (a > 0 ? 1 : -1) * 0.38; } part(b, cyl(0.09 - i * 0.02, 0.112 - i * 0.02, 0.3 * k, 8), i % 2 ? '#0c3a4e' : '#17647a', [0, 0.13 * k, 0]); glow(b, sph(0.036 - i * 0.004, 6, 5), '#3fffc8', [0, 0.13 * k, 0.09 - i * 0.02]); dang(m, b, 0.16, 0.4, n + i); } });
+      return out;
+    } },
+  { id: 'lave', f: 'glace', name: 'Glace Volcanique', rar: 'epique', box: true, desc: 'Un glaçon tombé dans un volcan. Il a adoré.', spark: ['#ff7a1e', '#ffd23e'],
+    map: { '#8fdcff': '#54404e', '#3f9be0': '#2e222c', '#dff7ff': '#ff9a2e', '#27408f': '#1c1218', '#c4efff': '#7a5a68', '#8fc4ff': '#ff5a1e', '#4a86c8': '#3c2a34', '#0f3f9a': '#ff3a1a' },
+    acc(m) {
+      const h = bone(m.J.hd), t = bone(m.J.tor); part(h, cone(0.36, 0.5, 9), '#2e222c', [0, 0.92, 0]); glow(h, cyl(0.13, 0.16, 0.1, 9), '#ffb01e', [0, 1.13, 0]); for (const [a, l] of [[0, 0.3], [2.1, 0.22], [4.2, 0.22]]) glow(h, box(0.06, l, 0.04, 0.015), '#ff6a1e', [Math.sin(a) * 0.21, 1.0, Math.cos(a) * 0.21], [Math.cos(a) * -0.6, 0, Math.sin(a) * 0.6]);
+      for (const [x, y, r] of [[0.06, 0.55, 0.5], [-0.08, 0.36, -0.6], [0.09, 0.2, 0.4]]) glow(t, box(0.05, 0.24, 0.04, 0.012), '#ff7a1e', [x, y, 0.5], [-0.1, 0, r]); for (const s of [1, -1]) spike(t, '#2e222c', [s * 0.25, 0.7, -0.35], [s * 0.4, 1, -0.6], 0.6, 0.16, 5); return [h, t];
+    } },
+  { id: 'disco', f: 'cosmo', name: 'Cosmo Disco', rar: 'epique', box: true, desc: 'Elle danse, elle brille, elle cogne en rythme.', spark: ['#ff5cc8', '#5fe9ff', '#ffe14a'],
+    map: { '#ff5cc8': '#ffd23e', '#f4f2f8': '#8a3fd8', '#b9b6cc': '#5a22a0', '#ff7a3e': '#ff5cc8', '#33307a': '#2a0f58', '#b82a8a': '#e0a000' },
+    acc(m) {
+      const h = bone(m.J.hd), u = bone(m.J.hd, [0, 1.3, 0]); part(u, new THREE.IcosahedronGeometry(0.3, 1), '#dfe6f2', [0, 0, 0]); part(u, cyl(0.05, 0.08, 0.09, 8), GOLD, [0, 0.31, 0]); const C = ['#ff5cc8', '#5fe9ff', '#ffe14a', '#8aff7a']; for (let i = 0; i < 14; i++) { const y = -0.8 + (i % 5) * 0.4, a = i * 2.4, r = Math.sqrt(1 - y * y) * 0.29; glow(u, box(0.07, 0.07, 0.05, 0.01), C[i % 4], [Math.sin(a) * r, y * 0.29, Math.cos(a) * r], [0, a, 0]); } dang(m, u, 0.12, 0.4);
+      for (const s of [1, -1]) { const g = new THREE.OctahedronGeometry(0.16); part(h, g, '#ff5cc8', [s * 0.17, 0.46, 0.45], [0, 0, 0], [1, 0.8, 0.25]); glow(h, sph(0.03, 6, 5), '#ffffff', [s * 0.17 - 0.05, 0.51, 0.49]); } part(h, box(0.16, 0.035, 0.03, 0.01), GOLD, [0, 0.47, 0.47]); return [h, u];
+    } },
+  { id: 'viking', f: 'pirate', name: 'Boulet Viking', rar: 'epique', box: true, desc: 'Il a pillé une boulangerie. Il a rendu les miettes.',
+    map: { '#c9352c': '#3a5f86', '#8f1f22': '#27415e', '#2a1a22': '#d8742a', '#2c1f33': '#7d8796', '#33506e': '#6b4a30', '#3a2228': '#4a3424', '#54323a': '#6b4a30' },
+    acc(m) {
+      const h = bone(m.J.hd), t = bone(m.J.tor), b = [0, 0.38, -0.5]; for (const s of [1, -1]) { part(h, cyl(0.08, 0.115, 0.26, 10), '#e8dcc8', [s * 0.44, 0.86, 0], [0, 0, s * -1.05]); spike(h, '#fff6e0', [s * 0.54, 0.93, 0], [s * 0.4, 1, 0.1], 0.46, 0.082); part(h, tor(0.115, 0.03), GOLD, [s * 0.34, 0.8, 0], [0, Math.PI / 2, s * 0.5]); }
+      part(t, cyl(0.46, 0.46, 0.08, 20), '#c8302b', b, FLAT); for (const r of [0, Math.PI / 2]) part(t, box(0.2, 0.88, 0.09, 0.02), '#fff0d0', b, [0, 0, r]); part(t, tor(0.46, 0.045), GOLD, b); part(t, sph(0.13, 12, 8), GOLD, [0, 0.38, -0.55], [0, 0, 0], [1, 1, 0.7]);
+      part(t, tor(0.32, 0.11), '#8a6a4a', [0, 0.68, -0.02], FLAT, [1.05, 1, 1]); return [h, t];
+    } },
+  { id: 'magicien', f: 'ali', name: 'Ali Magicien', rar: 'epique', box: true, desc: 'Rien dans les mains, rien dans les claquettes. Et hop !', spark: ['#ffe97a', '#ff6bd0'],
+    map: { '#17357c': '#231c34', '#0f2558': '#15101f', '#e0243c': '#a63ae0', '#12306e': '#231c34', '#3f6fd0': '#a63ae0' },
+    acc(m) {
+      const h = bone(m.J.hd), t = bone(m.J.tor); part(h, cyl(0.46, 0.46, 0.05, 22), '#1b1626', [0, 0.76, 0]); part(h, cyl(0.33, 0.3, 0.5, 20), '#1b1626', [0, 1.02, 0]); part(h, cyl(0.315, 0.31, 0.1, 20), '#a63ae0', [0, 0.84, 0]);
+      const e = bone(h, [0.05, 1.26, 0]); part(e, sph(0.13, 12, 9), '#ffffff', [0, 0.05, 0]); for (const s of [1, -1]) { part(e, sph(0.05, 8, 7), '#ffffff', [s * 0.06, 0.25, -0.02], [0, 0, s * -0.2], [0.8, 2.6, 0.6]); part(e, sph(0.026, 6, 6), '#ff9ac0', [s * 0.06, 0.25, 0.015], [0, 0, s * -0.2], [0.8, 3.2, 0.5]); part(e, sph(0.018, 6, 5), '#1b1626', [s * 0.045, 0.08, 0.118]); } part(e, sph(0.018, 6, 5), '#ff9ac0', [0, 0.045, 0.128]); dang(m, e, 0.12, 0.6);
+      for (const s of [1, -1]) part(t, cone(0.08, 0.16, 4), '#a63ae0', [s * 0.09, 0.53, 0.3], [0, 0, s * Math.PI / 2]); part(t, sph(0.04, 8, 6), GOLD, [0, 0.53, 0.32]); return [h, e, t, cape(m, 0.56, -0.27, 0.9, 0.95, '#a63ae0', '#7a22b0')];
+    } },
+  { id: 'chef', f: 'toaster', name: 'Toastator Chef', rar: 'rare', box: true, desc: 'Au menu ce soir : tartines, tartines ou tartines.',
+    map: { '#25b7a4': '#f4f1ea', '#ffc93c': '#e0243c', '#e8372c': '#2b2a36' },
+    acc(m) { const h = bone(m.J.hd), t = bone(m.J.tor); part(h, cyl(0.37, 0.35, 0.3, 18), '#ffffff', [0, 0.88, 0]); for (let i = 0; i < 6; i++) { const a = i * 1.047; part(h, sph(0.21, 12, 9), '#ffffff', [Math.sin(a) * 0.27, 1.12, Math.cos(a) * 0.27]); } part(h, sph(0.27, 12, 9), '#ffffff', [0, 1.22, 0]); part(t, tor(0.24, 0.07), '#e0243c', [0, 0.6, 0.02], FLAT); part(t, cone(0.1, 0.24, 4), '#e0243c', [0, 0.46, 0.27], [Math.PI, 0, 0], [1, 1, 0.5]); return [h, t]; } },
+  { id: 'abeille', f: 'eclair', name: 'Éclair Abeille', rar: 'rare', box: true, desc: 'Bzzz ! Elle pique, puis elle offre du miel.', spark: ['#ffd23e', '#fff3b0'],
+    map: { '#4a35a8': '#2a2118', '#32227a': '#1a140e', '#ffd91e': '#ffcf1e', '#e0a000': '#2a2118', '#3a1fa0': '#1a140e' },
+    acc(m) {
+      const h = bone(m.J.hd), t = bone(m.J.tor), out = [h, t]; for (const s of [1, -1]) { const a = bone(h, [s * 0.13, 0.76, 0.06]); part(a, cyl(0.02, 0.026, 0.38, 6), '#2a2118', [s * 0.07, 0.17, 0], [0, 0, s * -0.4]); part(a, sph(0.075, 10, 8), '#ffcf1e', [s * 0.15, 0.37, 0]); dang(m, a, 0.2, 0.7, s); out.push(a);
+        const w = bone(t, [s * 0.1, 0.45, -0.26]); part(w, sph(0.3, 14, 9), '#dff4ff', [s * 0.32, 0.2, 0], [0, 0, s * -0.95], [0.55, 1.2, 0.12]); part(w, sph(0.22, 12, 8), '#bfe6fb', [s * 0.27, -0.1, 0.02], [0, 0, s * -1.75], [0.55, 1.1, 0.12]); dang(m, w, 0.3, 1.2, s); out.push(w); }
+      const q = bone(m.J.hips, [0, 0.03, -0.3]); q.rotation.x = 1.05; for (let i = 0; i < 4; i++) part(q, sph(0.23 - i * 0.032, 12, 9), i % 2 ? '#2a2118' : '#ffcf1e', [0, -i * 0.13, 0], [0, 0, 0], [1, 0.6, 1]); spike(q, '#2a2118', [0, -0.46, 0], [0, -1, 0], 0.2, 0.05, 6); out.push(q); return out;
+    } },
+  { id: 'jardin', f: 'mamie', name: 'Mamie Jardinière', rar: 'rare', box: true, desc: 'Elle parle aux fleurs. Les fleurs se tiennent à carreau.',
+    map: { '#7c4bb0': '#3f8f4a', '#ffd45c': '#ff9ac0', '#ff5c8d': '#ffd23e', '#1fb0a6': '#2f6fb5', '#ff8f3c': '#ffffff' },
+    acc(m) {
+      const h = bone(m.J.hd); part(h, cyl(0.6, 0.64, 0.05, 24), '#f0cf80', [0, 0.74, 0], [-0.08, 0, 0]); part(h, sph(0.36, 18, 12), '#f0cf80', [0, 0.78, -0.02], [0, 0, 0], [1, 0.85, 1]); part(h, tor(0.36, 0.045), '#3f8f4a', [0, 0.79, 0], FLAT);
+      for (const [a, c] of [[0.15, '#ff5c8d'], [0.75, '#ffffff'], [-0.5, '#ffd23e']]) { const x = Math.sin(a) * 0.42, z = Math.cos(a) * 0.42; for (let i = 0; i < 5; i++) { const k = i * 1.257; part(h, sph(0.055, 8, 6), c, [x + Math.sin(k) * 0.075 * Math.cos(a), 0.84 + Math.cos(k) * 0.075, z - Math.sin(k) * 0.075 * Math.sin(a)]); } part(h, sph(0.05, 8, 6), c === '#ffd23e' ? '#a85a1e' : '#ffb01e', [x * 1.09, 0.84, z * 1.09]); } return [h];
+    } },
+  { id: 'marais', f: 'ogre', name: 'Grognak des marais', rar: 'rare', box: true, desc: 'Des champignons lui poussent dessus. Il les trouve jolis.',
+    map: { '#e2452f': '#6fae3e', '#a92a20': '#3f7228', '#ee5a40': '#93cc5a', '#2a1a2e': '#3a2a1c', '#f2a93b': '#7a5230', '#4a4350': '#5a3f28' },
+    acc(m) { const t = bone(m.J.tor); for (const [x, y, z, k, c] of [[0.5, 0.98, -0.22, 1.25, '#e0243c'], [0.7, 0.86, -0.1, 0.8, '#ff9a2e'], [-0.52, 0.98, -0.24, 1, '#ff9a2e'], [-0.72, 0.84, -0.12, 0.7, '#e0243c']]) { part(t, cyl(0.055 * k, 0.075 * k, 0.24 * k, 9), '#fff0d8', [x, y + 0.1 * k, z]); part(t, sph(0.17 * k, 14, 9), c, [x, y + 0.23 * k, z], [0, 0, 0], [1, 0.72, 1]); for (let i = 0; i < 4; i++) part(t, sph(0.034 * k, 6, 5), '#ffffff', [x + Math.sin(i * 1.6 + 0.4) * 0.115 * k, y + 0.31 * k, z + Math.cos(i * 1.6 + 0.4) * 0.115 * k]); } return [t]; } },
   // ---------- exclusifs au pass ----------
   { id: 'ninja', f: 'maitre', name: 'Papi Ninja', rar: 'epique', in: 's', pass: 1, desc: 'Il disparaît dans la fumée. Puis il tousse.',
     map: { '#17736f': '#262532', '#f2b632': '#d8262f', '#c8302b': '#d8262f', '#efe6d2': '#34323f', '#8f2320': '#d8262f', '#e8bd5c': '#3a3846', '#a87427': '#d8262f', '#c4933c': '#2b2a36', '#a9722f': '#1b1a24' },
@@ -192,7 +269,7 @@ const S = [
     } },
 ];
 export const SKINS = Object.fromEntries(S.map(s => [s.id, s]));
-export const SHOP = S.filter(s => s.price), PASS_SKINS = S.filter(s => s.pass);
+export const SHOP = S.filter(s => s.price), PASS_SKINS = S.filter(s => s.pass), BOX_SKINS = S.filter(s => s.box);
 export const skinsOf = f => S.filter(s => s.f === f);
 
 // construit les accessoires d'un skin la première fois qu'il est porté ; renvoie les articulations à montrer ou cacher

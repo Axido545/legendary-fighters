@@ -1,6 +1,6 @@
 // Coffres, pièces, skins, pass et trophées : tirage des récompenses et sauvegarde sur l'appareil.
 import { byId, ROSTER } from './roster.js';
-import { SKINS, SHOP, PASS_SKINS } from './skins.js';
+import { SKINS, SHOP, BOX_SKINS, PASS_SKINS } from './skins.js';
 
 export const SKIN_PRICE = 1000;
 // par difficulté : pièces gagnées (min, max) et chance de trouver un skin or
@@ -11,7 +11,7 @@ export const LOOT = {
 };
 // coffres spéciaux : prix, pièces gagnées à coup sûr et chance (en %) de trouver un skin de chaque rareté ; bonus : chance d'en gagner un après une victoire
 export const BOXES = {
-  epique: { n: 'Coffre Épique', price: 5000, min: 500, max: 1500, bonus: 0.1, odds: { rare: 30, epique: 12, legendaire: 4, mythique: 1 } },
+  epique: { n: 'Coffre Épique', price: 5000, min: 500, max: 1500, bonus: 0.1, odds: { rare: 40, epique: 17, legendaire: 10, mythique: 1 } },
   mythique: { n: 'Coffre Mythique', price: 25000, min: 3000, max: 8000, bonus: 0.02, odds: { rare: 20, epique: 35, legendaire: 25, mythique: 5 } },
 };
 // pièces reçues quand tous les skins de la rareté tirée sont déjà trouvés
@@ -89,11 +89,11 @@ export function finishMatch(win, diff) {
 }
 // ajoute des trophées et range les coffres des milliers franchis ; renvoie leur nombre
 function addCups(n) { const a = Math.floor(bag.cups / CUP_STEP); bag.cups += n; const c = (Math.floor(bag.cups / CUP_STEP) - a) * CUP_CHESTS; bag.chests.normal += c; return c; }
-// contenu d'un coffre spécial : des pièces, et peut-être un skin de la boutique (ceux des pass restent exclusifs)
+// contenu d'un coffre spécial : des pièces, et peut-être un skin : d'abord ceux qu'on ne trouve que dans les coffres, puis ceux de la boutique (jamais ceux des pass)
 function drawBox(t, rnd = Math.random) {
   const B = BOXES[t], r = { tier: t, coins: B.min + Math.floor(rnd() * (B.max - B.min + 1)), skin: null }; let x = rnd() * 100;
   for (const q in B.odds) {
-    if ((x -= B.odds[q]) >= 0) continue; const left = SHOP.filter(s => s.rar === q && !bag.skins.includes(s.id));
+    if ((x -= B.odds[q]) >= 0) continue; const free = L => L.filter(s => s.rar === q && !bag.skins.includes(s.id)); let left = free(BOX_SKINS); if (!left.length) left = free(SHOP);
     if (left.length) { const s = left[Math.floor(rnd() * left.length)]; unlock(s.f, s.id); r.skin = s.f; r.key = s.id; } else { r.dup = q; r.coins += DUP[q]; } break;
   }
   bag.coins += r.coins; return r;
