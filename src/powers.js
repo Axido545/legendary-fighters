@@ -138,6 +138,21 @@ export const SUPERS = {
       }, dispose() { f.sTo = 1; f.glowC = null; f.pos.y = 0; f.inv = 0.5; if (f.state === 'scripted') f.setState('free'); },
     };
   },
+  // Transformation Kaiju : il grandit, rugit, puis reste géant et dirigeable ; la barre d'énergie sert de minuteur
+  kaiju(G, f) {
+    const D = 12, SIZE = 2.5; let t = 0, roar = false, step = 0, back = false; f.setState('scripted'); f.sClip = 'raise'; f.sU = 1; f.inv = 99; f.giant = 1; f.sTo = SIZE; f.glowC = '#ff5a1e'; sfx('dragon');
+    return {
+      update(dt) {
+        t += dt; if (!f.alive) return true; const c = f.pos.clone().setY(0.4);
+        if (t < 0.9) { G.fx.aura(f.pos, '#ff5a1e', 5, 1.6, 5, 1.2); G.fx.shake = Math.max(G.fx.shake, 0.25); return false; }
+        if (!roar) { roar = true; G.fx.explosion(c, '#ff5a1e', 3.4, true); G.fx.ring(c, '#ffd23e', 9, 0.7); G.fx.ring(c, '#ff3a1a', 6.5, 0.9); G.fx.debris(c, 28, '#7a3428', 12); G.fx.light(c, '#ff6a1a', 120, 0.5); G.fx.shake = 0.9; sfx('boom'); sfx('cry'); area(G, f, c, 5, { dmg: 34, kb: 10, up: 7 }); f.setState('free'); f.inv = 0.3; if (f === G.player) G.ui.toast('Kaiju ! Tu es géant pendant 12 secondes'); }
+        f.energy = Math.max(0, 99 * (1 - (t - 0.9) / D)); if (Math.random() < 0.5) G.fx.aura(f.pos, '#ff5a1e', 4, 1.3, 1, 0.8);
+        if (f.grounded && Math.hypot(f.vel.x, f.vel.z) > 2 && (step -= dt) <= 0) { step = 0.4; G.fx.ring(c, '#ff8a2a', 2.4, 0.35); G.fx.dust(f.pos, 5, 4); G.fx.shake = Math.max(G.fx.shake, 0.16); }
+        if (t > D + 0.4 && !back) { back = true; G.fx.ring(c, '#ffd23e', 4, 0.5); sfx('dodge'); }
+        return t > D + 0.9;
+      }, dispose() { f.giant = 0; f.sTo = 1; f.glowC = null; f.energy = 0; f.inv = f.alive ? 0.5 : 0; if (f.state === 'scripted') f.setState('free'); },
+    };
+  },
   // Pluie de pantoufles, puis LA pantoufle géante
   mamie(G, f) {
     const p = props(); let t = 0, next = 0, n = 0; const L = [];

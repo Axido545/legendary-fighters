@@ -158,8 +158,8 @@ class Game {
   }
   impact(f, e, h, p) {
     const mine = f === this.player || e === this.player, big = h.heavy;
-    if (!h.quiet) { this.fx.burst(p, big ? 2.1 : 1.3); this.fx.spark(p, ['#ffffff', '#ffe26a', f.def.u.color], big ? 20 : 10, { v: big ? 10 : 7, s: 0.34, life: 0.35 }); if (big) { this.fx.ring(p, '#fff3c0', 2.2, 0.28, { flat: false, quat: this.camera.quaternion }); this.fx.light(p, '#ffd9a0', 45, 0.2); } if (mine) { this.hitstop = Math.max(this.hitstop, big ? 0.085 : 0.045); this.fx.shake = Math.max(this.fx.shake, big ? 0.24 : 0.08); } }
-    else this.fx.spark(p, ['#ffffff', f.def.u.color], 6, { v: 5, s: 0.3, life: 0.3 });
+    if (!h.quiet) { this.fx.burst(p, big ? 2.1 : 1.3); this.fx.spark(p, ['#ffffff', '#ffe26a', f.ult.color], big ? 20 : 10, { v: big ? 10 : 7, s: 0.34, life: 0.35 }); if (big) { this.fx.ring(p, '#fff3c0', 2.2, 0.28, { flat: false, quat: this.camera.quaternion }); this.fx.light(p, '#ffd9a0', 45, 0.2); } if (mine) { this.hitstop = Math.max(this.hitstop, big ? 0.085 : 0.045); this.fx.shake = Math.max(this.fx.shake, big ? 0.24 : 0.08); } }
+    else this.fx.spark(p, ['#ffffff', f.ult.color], 6, { v: 5, s: 0.3, life: 0.3 });
     sfx(h.slap ? 'slap' : big ? 'heavy' : 'hit');
   }
   onDamage(src, tgt, dmg, h) {
@@ -202,8 +202,8 @@ class Game {
   // ---------- simulation ----------
   step(dt) {
     if (this.cine) {
-      const c = this.cine, f = c.f; c.t += dt; f.st += dt; f.t += dt; f.animate(dt); const p = f.center(); this.fx.gather(p, f.def.u.color, 4, 2.6); this.fx.aura(f.pos, f.def.u.color, f.def.h * 1.3, f.r * 1.5, 3, 0.7);
-      if (c.t >= c.dur) { this.cine = null; f.setState('free'); f.inv = 0.6; this.fx.explosion(p, f.def.u.color, 2, true); const ef = SUPERS[f.id](this, f); ef.owner = f; this.effects.push(ef); this.camSnap = true; } return;
+      const c = this.cine, f = c.f; c.t += dt; f.st += dt; f.t += dt; f.animate(dt); const p = f.center(); this.fx.gather(p, f.ult.color, 4, 2.6); this.fx.aura(f.pos, f.ult.color, f.def.h * 1.3, f.r * 1.5, 3, 0.7);
+      if (c.t >= c.dur) { this.cine = null; f.setState('free'); f.inv = 0.6; this.fx.explosion(p, f.ult.color, 2, true); const ef = SUPERS[SKINS[f.skin]?.sup || f.id](this, f); ef.owner = f; this.effects.push(ef); this.camSnap = true; } return;
     }
     this.fightTime += this.phase === 'fight' ? dt : 0;
     if (this.phase === 'fight') {

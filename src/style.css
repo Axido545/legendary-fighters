@@ -194,3 +194,7 @@ kbd{display:inline-grid;place-items:center;min-width:32px;height:32px;padding:0 
 @media(max-height:480px),(max-width:560px){#pass-say,#pass footer .wait{display:none}#pass-tabs small{white-space:nowrap}#pass footer{flex-wrap:nowrap;margin-top:8px}}
 @media(max-width:560px){#pass-tabs button{padding:9px 10px;gap:5px}#pass-tabs small{font-size:12px}}
 @media(max-height:480px){#pass header h2{visibility:hidden}#pass header{margin-bottom:2px}#pass-tabs{position:absolute;left:18px;top:14px}#pass .lanes{margin:6px 0}#pass #track{padding-block:6px}#pass .side{padding:6px 0}#pass .tier::before{top:81px}#pass footer{bottom:-14px;padding:4px 0 9px;margin-top:0}}
+/* rareté Mythique */
+.ware.myth{border-color:#d1122f;background:#5a0716}.ware.myth.sel{border-color:var(--ink)}.ware.myth img{background:#8f0f26}
+/* Chromium croit le contenu défilant opaque au-delà du panneau et n'affiche plus le jeu derrière : une transparence invisible l'évite */
+.sheet{opacity:.999}

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { bone, part, glow, spike, dang, finalize, sph, cyl, cone, box, tor } from './models.js';
 
-export const RARITY = { rare: { n: 'Rare', c: '#2f9e5a' }, epique: { n: 'Épique', c: '#8a3fd0' }, legendaire: { n: 'Légendaire', c: '#e08a00' }, or: { n: 'Or', c: '#a8740a' } };
+export const RARITY = { rare: { n: 'Rare', c: '#2f9e5a' }, epique: { n: 'Épique', c: '#8a3fd0' }, legendaire: { n: 'Légendaire', c: '#e08a00' }, mythique: { n: 'Mythique', c: '#d1122f' }, or: { n: 'Or', c: '#a8740a' } };
 const FLAT = [Math.PI / 2, 0, 0], GOLD = '#ffc93c';
 
 // ---------- accessoires communs ----------
@@ -27,6 +27,20 @@ function sword(b, x, tilt, grip) {
 
 const S = [
   // ---------- boutique ----------
+  // u et sup : ce skin remplace la super attaque du combattant (voir SUPERS dans powers.js)
+  { id: 'kaiju', f: 'bebe', name: 'Sun Roku Kaiju', rar: 'mythique', price: 1000000000, desc: 'Sa super attaque change : il devient un monstre géant et frappe deux fois plus fort !', spark: ['#ff4a1a', '#ffd23e'], u: { n: 'Transformation Kaiju', s: 'Mode Kaiju', color: '#ff5a1e' }, sup: 'kaiju',
+    map: { '#ffd0ab': '#6a5a78', '#ff9d94': '#8f7aa0', '#2f9bd8': '#3a2f48', '#ffd23e': '#ff7a1e', '#fffaf0': '#3a2f48', '#ff7a2f': '#3a2f48', '#e23c35': '#ff7a1e', '#fff6df': '#ffb04a', '#17141f': '#ff3a1a', '#ffb592': '#4a3c58' },
+    acc(m) {
+      const h = bone(m.J.hd), t = bone(m.J.tor), out = [h, t];
+      for (const s of [1, -1]) { part(h, cyl(0.075, 0.12, 0.26, 10), '#e8dcc8', [s * 0.4, 0.82, 0.12], [0, 0, s * -0.75]); spike(h, '#fff6e0', [s * 0.48, 0.9, 0.12], [s * 0.35, 1, 0.15], 0.4, 0.085); spike(h, '#ffffff', [s * 0.15, 0.13, 0.46], [0, -1, 0.1], 0.13, 0.04, 5); }
+      // plaques de lave dans le dos
+      for (const [y, z, l, r] of [[0.62, -0.3, 0.42, 0.13], [0.36, -0.38, 0.62, 0.17], [0.08, -0.36, 0.46, 0.14]]) for (const s of [-1, 0, 1]) { const L = s ? l * 0.7 : l, g = cone(r, L, 4); g.translate(0, L / 2, 0); glow(t, g, s ? '#ff7a1e' : '#ffc23e', [s * 0.17, y, z], [-1.15, 0, s * -0.4], [1, 1, 0.5]); }
+      glow(t, box(0.05, 0.2, 0.03, 0.01), '#ffc23e', [0.05, 0.34, 0.34], [-0.4, 0, 0.5]); glow(t, box(0.045, 0.17, 0.03, 0.01), '#ff7a1e', [-0.04, 0.24, 0.37], [-0.2, 0, -0.55]);
+      for (const k of ['L', 'R']) { const a = bone(m.J['h' + k]), f = bone(m.J['f' + k]); out.push(a, f); for (const x of [-0.07, 0, 0.07]) { spike(a, '#fff6e0', [x, -0.09, 0.05], [x * 2, -1, 0.4], 0.17, 0.035, 5); spike(f, '#fff6e0', [x, -0.02, 0.18], [x * 2, 0, 1], 0.15, 0.04, 5); } }
+      let b = bone(m.J.hips, [0, 0.02, -0.24]); b.rotation.x = 1.2; out.push(b);
+      for (let i = 0; i < 4; i++) { if (i) { b = bone(b, [0, -0.27, 0]); b.rotation.x = -0.24; } part(b, cyl(0.2 - i * 0.042, 0.155 - i * 0.042, 0.31, 10), i % 2 ? '#3a2f48' : '#4a3c58', [0, -0.13, 0]); const g = cone(0.08 - i * 0.012, 0.24, 4); g.translate(0, 0.12, 0); glow(b, g, '#ff7a1e', [0, -0.12, -0.14 + i * 0.03], [-1.4, 0, 0], [0.6, 1, 1]); dang(m, b, 0.16, 0.35, -i); }
+      return out;
+    } },
   { id: 'noel', f: 'maitre', name: 'Papi Noël', rar: 'legendaire', price: 6000, desc: 'Sa hotte est pleine de cadeaux et de coups de bâton.', spark: ['#ffffff', '#d8f2ff'],
     map: { '#17736f': '#cf2430', '#f2b632': '#fff6ea', '#c8302b': '#2b1f22', '#efe6d2': '#b51d28', '#8f2320': '#fff6ea', '#e8bd5c': '#d8262f', '#a87427': '#ffffff', '#c4933c': '#b81d26', '#a9722f': '#e0303a' },
     acc(m) {

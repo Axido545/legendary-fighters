@@ -29,7 +29,7 @@ export class Fighter {
   }
   reset(x, z, yaw) {
     this.pos.set(x, 0, z); this.vel.set(0, 0, 0); this.yaw = yaw; this.hp = this.maxHp = Math.round(this.def.hp * 1.65); this.energy = 25; this.cdL = 0; this.cdDodge = 0;
-    this.inv = 0; this.combo = 0; this.comboT = 0; this.juggle = 0; this.stagger = 0; this.flash = 0; this.sMul = 1; this.sTo = 1; this.inked = 0; this.frozen = 0; this.t = rand(0, 9); this.ph = 0; this.buf = {}; this.mx = this.mz = 0;
+    this.inv = 0; this.combo = 0; this.comboT = 0; this.juggle = 0; this.stagger = 0; this.flash = 0; this.sMul = 1; this.sTo = 1; this.giant = 0; this.inked = 0; this.frozen = 0; this.t = rand(0, 9); this.ph = 0; this.buf = {}; this.mx = this.mz = 0;
     this.dealt = 0; this.target = null; this.expr = 'ready'; this.blinkT = rand(1, 4); this.setState('free'); this.cur.rg[0] = this.cur.rg[1] = this.cur.rg[2] = 0; this.cur.lie[0] = 0; this.readyRang = false;
   }
   // key : null (tenue de base), 'or' ou identifiant d'un skin de skins.js
@@ -38,6 +38,7 @@ export class Fighter {
     this.skin = key; this.gold = key === 'or'; paintSkin(this.root, key, SKINS[key]?.map);
     if (SKINS[key]) { A[key] ||= buildAcc(this.m, key, this.mat); for (const b of A[key]) b.visible = true; }
   }
+  get ult() { return SKINS[this.skin]?.u || this.def.u; }
   get alive() { return this.hp > 0; }
   get r() { return this.def.r * this.sMul; }
   get grounded() { return this.pos.y <= 0.001; }
@@ -49,7 +50,7 @@ export class Fighter {
   press(k) { this.buf[k] = BUFFER; }
   move(x, z) { this.mx = x; this.mz = z; }
 
-  canSuper() { return this.energy >= 100 && this.alive && this.grounded && !this.game.cine && ['free', 'attack'].includes(this.state) && this.game.foes(this).length > 0; }
+  canSuper() { return this.energy >= 100 && !this.giant && this.alive && this.grounded && !this.game.cine && ['free', 'attack'].includes(this.state) && this.game.foes(this).length > 0; }
 
   aim(maxD = 7) {
     const foe = this.game.pickTarget(this, maxD);
@@ -79,19 +80,20 @@ export class Fighter {
     if (b.punch > 0 && (free || (chain && this.combo < 3))) { b.punch = 0; if (free && this.comboT <= 0) this.combo = 0; if (this.combo >= 3) this.combo = 0; const a = this.def.j[this.combo]; this.combo++; this.comboT = 0.75; this.startAttack(a, 'j'); }
   }
 
-  gain(e) { if (!this.alive) return; const was = this.energy; this.energy = Math.min(100, this.energy + e); if (was < 100 && this.energy >= 100 && this.game.player === this) { sfx('ready'); this.game.ui.toast('Super attaque prête : U'); } }
+  gain(e) { if (!this.alive || this.giant) return; const was = this.energy; this.energy = Math.min(100, this.energy + e); if (was < 100 && this.energy >= 100 && this.game.player === this) { sfx('ready'); this.game.ui.toast('Super attaque prête : U'); } }
 
   // ---------- recevoir un coup ----------
   // Renvoie 'hit', 'dodge' ou null
   hurt(src, h, fromX, fromZ) {
     if (!this.alive || this.state === 'win') return null;
     if (this.inv > 0) { if (this.state === 'dodge' && !this.dodgeShown) { this.dodgeShown = true; this.game.ui.float(this, 'Esquive !', 'dodge'); this.gain(6); } return 'dodge'; }
-    const G = this.game, scale = Math.max(0.45, 1 - this.juggle * 0.07) * (src ? src.def.power : 1) * (this.team === 0 ? G.diff.dmg : 1) * rand(0.93, 1.07);
+    const G = this.game, scale = Math.max(0.45, 1 - this.juggle * 0.07) * (src ? src.def.power * (src.giant ? 2.2 : 1) : 1) * (this.team === 0 ? G.diff.dmg : 1) * rand(0.93, 1.07);
     const dmg = Math.max(1, Math.round(h.dmg * scale)); this.hp = Math.max(0, this.hp - dmg); this.juggle++; this.juggleT = 1.4; this.flash = 1; this.gain(dmg * 0.09);
     let dx = this.pos.x - fromX, dz = this.pos.z - fromZ; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
     if (src) { src.gain(h.superHit ? 0 : dmg * 0.18); src.dealt += dmg; G.onDamage(src, this, dmg, h); }
     this.yawHit = Math.atan2(-dx, -dz); const heavyF = this.id === 'ogre' ? 0.72 : 1;
     const ko = this.hp <= 0; this.stagger++; this.staggerT = 1.0;
+    if (this.giant && !ko) { this.vel.x += dx * 1.5; this.vel.z += dz * 1.5; return 'hit'; } // transformé en géant : il encaisse sans broncher
     let up = h.up || 0; if (ko) up = Math.max(up, 6); else if (this.stagger >= 6 && up < 4) up = 5;
     this.atk = null; this.buf = {}; this.sTo = 1;
     if (up > 0.5 || !this.grounded || this.state === 'fly') {
@@ -141,7 +143,7 @@ export class Fighter {
     }
     const d = Math.hypot(this.pos.x, this.pos.z), lim = ARENA_R - this.r; if (d > lim) { this.pos.x *= lim / d; this.pos.z *= lim / d; if (this.state === 'fly') { this.vel.x *= -0.4; this.vel.z *= -0.4; } }
     if (this.inked > 0 && Math.random() < 0.3) { this.center(v1); G.fx.spark(v1, '#3b1a66', 1, { v: 1, life: 0.6, s: 0.22, g: 5, r: 0.4, solid: true }); }
-    if (this.energy >= 100 && Math.random() < 0.6) G.fx.aura(this.pos, this.def.u.color, this.def.h, this.r * 1.2, 1, 0.38);
+    if (this.energy >= 100 && Math.random() < 0.6) G.fx.aura(this.pos, this.ult.color, this.def.h, this.r * 1.2, 1, 0.38);
   }
 
   attackStep(dt, fr) {
@@ -150,14 +152,14 @@ export class Fighter {
       if (u > 0.14 && u < 0.88) {
         const f = this.target; if (f?.alive) this.yaw += clamp(angDiff(this.yaw, Math.atan2(f.pos.x - this.pos.x, f.pos.z - this.pos.z)), -1.6 * dt, 1.6 * dt);
         this.vel.x = Math.sin(this.yaw) * 12; this.vel.z = Math.cos(this.yaw) * 12; if (Math.random() < 0.6) G.fx.dust(this.pos, 1, 2); G.fx.aura(this.pos, '#7fd4ff', 0.9, 0.4, 1, 0.5);
-        this.center(v1); G.strike(this, { x: v1.x, y: this.pos.y + 0.6, z: v1.z, r: a.hit.rad }, { ...a.hit, heavy: true }, this.hitSet);
+        this.center(v1); G.strike(this, { x: v1.x, y: this.pos.y + 0.6, z: v1.z, r: a.hit.rad * this.sMul }, { ...a.hit, heavy: true }, this.hitSet);
       } else fr(9);
     } else if (!a.air) {
       const f = this.target, act = a.t ? a.t[0] : 0.5;
       if (a.lunge && u < act + 0.1) { let s = a.lunge * 1.6; if (f?.alive) { const gap = dist2(f.pos, this.pos) - this.r - f.r; s = gap < 0.35 ? 0 : gap < 3.2 ? Math.max(s, gap / Math.max(0.1, act * this.dur) * 0.75) : s; } s = Math.min(s, 11); this.vel.x = Math.sin(this.yaw) * s; this.vel.z = Math.cos(this.yaw) * s; } else fr(10);
     }
     if (a.t && u >= a.t[0] && u <= a.t[1]) {
-      if (!this.swung) { this.swung = true; sfx('swing'); if (a.arc) { const c = this.center(new THREE.Vector3()); G.fx.slash(c, this.yaw, (a.reach + a.rad * 0.5) * this.def.scale, this.def.u.color, a.arc, a.dir); } if (a.spin) { const c = this.center(new THREE.Vector3()); G.fx.slash(c, this.yaw, a.rad + 0.6, this.def.u.color, 'h', 1); G.fx.slash(c, this.yaw + Math.PI, a.rad + 0.6, this.def.u.color, 'h', 1); } }
+      if (!this.swung) { this.swung = true; sfx('swing'); if (a.arc) { const c = this.center(new THREE.Vector3()); G.fx.slash(c, this.yaw, (a.reach + a.rad * 0.5) * this.def.scale * this.sMul, this.ult.color, a.arc, a.dir); } if (a.spin) { const c = this.center(new THREE.Vector3()); G.fx.slash(c, this.yaw, a.rad + 0.6, this.ult.color, 'h', 1); G.fx.slash(c, this.yaw + Math.PI, a.rad + 0.6, this.ult.color, 'h', 1); } }
       G.strike(this, this.hitSphere(a), a, this.hitSet);
     }
     if (a.shock && !this.fired && u > a.t[0] + 0.1) { this.fired = true; const p = this.hitSphere(a); G.fx.ring(p, '#ffe2a8', 2.4, 0.35); G.fx.debris(p, 5); G.fx.dust(p, 8, 4); G.fx.shake = Math.max(G.fx.shake, this.id === 'ogre' ? 0.32 : 0.12); sfx('heavy'); }

@@ -4,7 +4,7 @@ import { ROSTER, byId, DIFF } from './roster.js';
 import { sfx, toggleMute, isMuted, isMusicOn, setMusicOn } from './audio.js';
 import { clamp } from './util.js';
 import { gfx, setPref } from './gfx.js';
-import { bag, LOOT, priceOf, buySkin, wearSkin, skinOf, owns, useCode, PASSES, prog, reward, canClaim, waiting, claim, claimAll, buyPlus, seasonOver, newSeason, chestCount, CUP_STEP, CUP_CHESTS } from './loot.js';
+import { bag, canPay, LOOT, priceOf, buySkin, wearSkin, skinOf, owns, useCode, PASSES, prog, reward, canClaim, waiting, claim, claimAll, buyPlus, seasonOver, newSeason, chestCount, CUP_STEP, CUP_CHESTS } from './loot.js';
 import { SKINS, SHOP, PASS_SKINS, RARITY } from './skins.js';
 import { MAP_NAMES } from './maps.js';
 
@@ -18,6 +18,7 @@ const el = (cls, html = '', tag = 'div') => { const e = document.createElement(t
 const v = new THREE.Vector3();
 const STAT = ['Vie', 'Vitesse', 'Puissance'];
 
+const money = n => n >= 1e9 ? `${fr(n / 1e9)} milliard` : fr(n), INF = '<span class="inf" role="img" aria-label="infini">∞</span>';
 const cupN = () => bag.inf ? '<span class="inf" role="img" aria-label="infini">∞</span>' : short(bag.cups);
 export class UI {
   constructor(G) {
@@ -29,7 +30,7 @@ export class UI {
     click('[data-go=chest]', () => G.toChest()); click('[data-go=chests]', () => G.toChest(true)); click('[data-go=shop]', () => this.openShop());
     $('#code').addEventListener('submit', e => {
       e.preventDefault(); const i = $('#code-in'), m = $('#code-msg'); if (!i.value.trim()) { i.focus(); return; }
-      const r = useCode(i.value); m.className = r.ok ? 'ok' : 'ko'; m.textContent = r.ok ? 'Code accepté : ' + (r.pass ? 'pass terminés ! Va récupérer tes cadeaux dans les pass.' : r.inf ? 'trophées infinis !' : r.cups ? `+${fr(r.cups)} trophées et +${fr(r.chests)} coffres !` : r.coins ? `+${r.coins.toLocaleString('fr-FR')} pièces !` : `+${fr(r.chests)} coffres !`) : r.why === 'full' ? 'Tes pass sont déjà terminés.' : r.why === 'used' ? 'Tu as déjà utilisé ce code sur cet appareil.' : 'Ce code n’existe pas. Vérifie l’orthographe.';
+      const r = useCode(i.value); m.className = r.ok ? 'ok' : 'ko'; m.textContent = r.ok ? 'Code accepté : ' + (r.pass ? 'pass terminés ! Va récupérer tes cadeaux dans les pass.' : r.rich ? 'pièces infinies ! Tu peux tout acheter.' : r.inf ? 'trophées infinis !' : r.cups ? `+${fr(r.cups)} trophées et +${fr(r.chests)} coffres !` : r.coins ? `+${r.coins.toLocaleString('fr-FR')} pièces !` : `+${fr(r.chests)} coffres !`) : r.why === 'full' ? 'Tes pass sont déjà terminés.' : r.why === 'used' ? 'Tu as déjà utilisé ce code sur cet appareil.' : 'Ce code n’existe pas. Vérifie l’orthographe.';
       sfx(r.ok ? 'jackpot' : 'ui'); if (r.ok) { i.value = ''; i.blur(); } this.shop();
     });
     click('[data-go=controls]', () => { $('#controls').hidden = false; $('#controls .close').focus(); }); click('#controls .close', () => { $('#controls').hidden = true; });
@@ -61,7 +62,7 @@ export class UI {
 
   // ---------- pièces, coffres et skins ----------
   bank() {
-    const n = chestCount(); $$('.cups').forEach(e => { e.innerHTML = `${CUP}${cupN()}<small>trophées</small>`; }); $$('.purse').forEach(e => { e.innerHTML = `<i class="coin"></i>${bag.coins.toLocaleString('fr-FR', bag.coins > 99999 && e.closest('.bank') ? { notation: 'compact' } : {})}<small>pièces</small>`; });
+    const n = chestCount(); $$('.cups').forEach(e => { e.innerHTML = `${CUP}${cupN()}<small>trophées</small>`; }); $$('.purse').forEach(e => { e.innerHTML = `<i class="coin"></i>${bag.rich ? INF : bag.coins.toLocaleString('fr-FR', bag.coins > 99999 && e.closest('.bank') ? { notation: 'compact' } : {})}<small>pièces</small>`; });
     $$('.wait').forEach(b => { b.hidden = !n; b.textContent = n > 1 ? `OUVRIR ${boxes(n)}` : 'OUVRIR 1 COFFRE'; });
     const w = waiting('s') + waiting('g'); $('#dot').hidden = !w; $('#dot').textContent = w;
   }
@@ -77,8 +78,8 @@ export class UI {
     $('#pass').classList.toggle('gal', k === 'g'); $$('#pass-tabs button').forEach(e => { const c = waiting(e.dataset.k), u = e.querySelector('u'); e.setAttribute('aria-pressed', e.dataset.k === k); u.hidden = !c; u.textContent = c; });
     $('#pass-h').textContent = `Pass ${D.n}, saison ${o.season}`; $('#pass-lane').textContent = D.n.toUpperCase(); $('#pass-n').textContent = n >= D.len ? 'Terminé !' : `Case ${n} / ${D.len}`;
     const c = bag.cups % CUP_STEP; $('#cup-n').innerHTML = `${CUP}${cupN()}`; $('#cup-bar i').style.transform = `scaleX(${bag.inf ? 1 : c / CUP_STEP})`; $('#cup-next').textContent = bag.inf ? `Trophées infinis ! Chaque partie te donne ${CUP_CHESTS} coffres.` : `Une partie donne 10 trophées. Encore ${fr(CUP_STEP - c)} pour recevoir ${CUP_CHESTS} coffres.`;
-    $('#pass-plus').hidden = P; $('#pass-plus').disabled = bag.coins < D.price; $('#pass-plus').innerHTML = `DÉBLOQUER <i class="coin"></i>${fr(D.price)}`; $('#pass-all').hidden = !w; $('#pass-all').textContent = `TOUT RÉCUPÉRER (${w})`; $('#pass-new').hidden = !over;
-    $('#pass-say').textContent = over ? 'Bravo, pass terminé ! Lance une nouvelle saison pour gagner encore des cadeaux.' : P ? `Pass ${D.n} débloqué. Chaque partie terminée, gagnée ou perdue, avance d’une case.` : bag.coins < D.price ? `Chaque partie avance d’une case. Encore ${fr(D.price - bag.coins)} pièces pour débloquer la ligne ${D.n}.` : `Chaque partie avance d’une case. Débloque la ligne ${D.n} avec tes pièces : ${PASS_SKINS.filter(s => s.in === k).length} skins exclusifs.`;
+    $('#pass-plus').hidden = P; $('#pass-plus').disabled = !canPay(D.price); $('#pass-plus').innerHTML = `DÉBLOQUER <i class="coin"></i>${fr(D.price)}`; $('#pass-all').hidden = !w; $('#pass-all').textContent = `TOUT RÉCUPÉRER (${w})`; $('#pass-new').hidden = !over;
+    $('#pass-say').textContent = over ? 'Bravo, pass terminé ! Lance une nouvelle saison pour gagner encore des cadeaux.' : P ? `Pass ${D.n} débloqué. Chaque partie terminée, gagnée ou perdue, avance d’une case.` : !canPay(D.price) ? `Chaque partie avance d’une case. Encore ${fr(D.price - bag.coins)} pièces pour débloquer la ligne ${D.n}.` : `Chaque partie avance d’une case. Débloque la ligne ${D.n} avec tes pièces : ${PASS_SKINS.filter(s => s.in === k).length} skins exclusifs.`;
     $('#track').classList.toggle('plus', P); $$('.pskin').forEach(b => { const s = SKINS[b.dataset.key]; b.classList.toggle('own', owns(s.f, s.id)); });
     $$('.tier').forEach((e, i) => { e.classList.toggle('done', i < n); e.classList.toggle('next', i === n); });
     $$('.gift').forEach(b => { const t = b.dataset.t, i = +b.dataset.n, r = reward(k, t, i), can = canClaim(k, t, i), got = (t === 'f' ? o.gf : o.gp).includes(i); b.classList.toggle('can', can); b.classList.toggle('got', got); b.disabled = !can && r.k !== 'skin';
@@ -105,15 +106,15 @@ export class UI {
   shop() {
     this.bank(); const { f, key } = this.ware, s = SKINS[key], own = owns(f, key), on = skinOf(f) === key, p = priceOf(key), b = $('#shop-buy'), R = RARITY[s?.rar || 'or'];
     $$('#shop-tabs button').forEach(e => e.setAttribute('aria-pressed', e.dataset.k === this.shopTab));
-    $$('.ware').forEach(e => { const F = e.dataset.f, K = e.dataset.key, have = owns(F, K), w = skinOf(F) === K; e.classList.toggle('sel', F === f && K === key); e.classList.toggle('on', w); e.classList.toggle('own', have); e.querySelector('em').innerHTML = w ? 'Porté' : have ? 'À toi' : priceOf(K) ? `<i class="coin"></i>${fr(priceOf(K))}` : `${PASSES[SKINS[K].in].n} ${SKINS[K].pass}`; });
+    $$('.ware').forEach(e => { const F = e.dataset.f, K = e.dataset.key, have = owns(F, K), w = skinOf(F) === K; e.classList.toggle('sel', F === f && K === key); e.classList.toggle('on', w); e.classList.toggle('own', have); e.classList.toggle('myth', SKINS[K]?.rar === 'mythique'); e.querySelector('em').innerHTML = w ? 'Porté' : have ? 'À toi' : priceOf(K) ? `<i class="coin"></i>${money(priceOf(K))}` : `${PASSES[SKINS[K].in].n} ${SKINS[K].pass}`; });
     $('#shop-name').innerHTML = `<b style="--r:${R.c}">${R.n}</b><h3>${s ? s.name : byId[f].name}</h3><small>${s ? `Skin de ${byId[f].name}` : 'Skin or'}</small>`; $('#shop-desc').textContent = s ? s.desc : 'Tout en or massif, de la tête aux pieds.';
-    b.disabled = !own && !!p && bag.coins < p; b.className = 'btn sm' + (own ? on ? ' ghost' : ' jade' : ' big'); b.innerHTML = own ? on ? 'RETIRER' : 'METTRE' : p ? `ACHETER <i class="coin"></i>${fr(p)}` : 'VOIR LE PASS'; if (b.disabled) this.say(`Il te manque ${fr(p - bag.coins)} pièces. Joue et ouvre des coffres !`);
+    b.disabled = !own && !!p && !canPay(p); b.className = 'btn sm' + (own ? on ? ' ghost' : ' jade' : ' big'); b.innerHTML = own ? on ? 'RETIRER' : 'METTRE' : p ? `ACHETER <i class="coin"></i>${money(p)}` : 'VOIR LE PASS'; if (b.disabled) this.say(`Il te manque ${fr(p - bag.coins)} pièces. Joue et ouvre des coffres !`);
   }
   shopAct() { const { f, key } = this.ware; if (owns(f, key)) { wearSkin(f, key); sfx('swap'); this.say(''); } else if (!priceOf(key)) { this.pk = SKINS[key].in; this.G.toMenu(); this.show('pass'); this.pass(true); return; } else if (buySkin(f, key)) { sfx('jackpot'); this.G.tryOn(f, key); this.say('Il est à toi, et déjà équipé !', 'ok'); } else return; this.shop(); }
   chest() { this.show('chest'); $('#loot').innerHTML = ''; $('#chest nav').hidden = true; $('#chest').classList.remove('skin'); }
   loot(r) {
     const n = chestCount(), d = r.skin && byId[r.skin]; this.bank();
-    $('#loot').innerHTML = (d ? (r.skins?.length > 1 ? `<h2>${r.skins.length}&nbsp;SKINS OR&nbsp;!</h2><strong>${r.skins.map(i => byId[i].short).join(', ')}</strong>` : `<h2>SKIN OR&nbsp;!</h2><strong>${d.name}</strong>`) : '') + `<p class="won"><i class="coin"></i>+${r.coins.toLocaleString('fr-FR')} pièces</p><small>${r.n > 1 ? `${fr(r.n)} coffres ouverts. ` : ''}Tu as ${bag.coins.toLocaleString('fr-FR')} pièces${d ? (r.skins?.length > 1 ? '. Les skins sont déjà équipés.' : '. Le skin est déjà équipé.') : '.'}</small>`;
+    $('#loot').innerHTML = (d ? (r.skins?.length > 1 ? `<h2>${r.skins.length}&nbsp;SKINS OR&nbsp;!</h2><strong>${r.skins.map(i => byId[i].short).join(', ')}</strong>` : `<h2>SKIN OR&nbsp;!</h2><strong>${d.name}</strong>`) : '') + `<p class="won"><i class="coin"></i>+${r.coins.toLocaleString('fr-FR')} pièces</p><small>${r.n > 1 ? `${fr(r.n)} coffres ouverts. ` : ''}Tu as ${bag.rich ? 'des pièces infinies' : bag.coins.toLocaleString('fr-FR') + ' pièces'}${d ? (r.skins?.length > 1 ? '. Les skins sont déjà équipés.' : '. Le skin est déjà équipé.') : '.'}</small>`;
     $('#chest').classList.toggle('skin', !!d); $('#btn-next').hidden = !n; $('#btn-all').hidden = n < 2; $('#btn-all').textContent = `TOUT OUVRIR (${short(n)})`; $('#btn-play').classList.toggle('big', !n); $('#chest nav').hidden = false;
   }
 
@@ -127,7 +128,7 @@ export class UI {
   }
   info(id) {
     const d = byId[id], key = id + skinOf(id); if (this.infoId === key) return; this.infoId = key;
-    $('#info').innerHTML = `<img alt="" src="${this.G.look(id)}"><div><h3>${d.name}</h3><b>${d.style}</b><p>${d.desc}</p></div><dl>${STAT.map((s, i) => `<div><dt>${s}</dt><dd>${[1, 2, 3, 4, 5].map(k => `<i class="${k <= d.stats[i] ? 'f' : ''}"></i>`).join('')}</dd></div>`).join('')}</dl><ul><li><kbd>J</kbd>${d.j[0].n}</li><li><kbd>K</kbd>${d.k.n}</li><li><kbd>L</kbd>${d.l.n}</li><li class="sup"><kbd>U</kbd>${d.u.n}</li></ul>`;
+    $('#info').innerHTML = `<img alt="" src="${this.G.look(id)}"><div><h3>${d.name}</h3><b>${d.style}</b><p>${d.desc}</p></div><dl>${STAT.map((s, i) => `<div><dt>${s}</dt><dd>${[1, 2, 3, 4, 5].map(k => `<i class="${k <= d.stats[i] ? 'f' : ''}"></i>`).join('')}</dd></div>`).join('')}</dl><ul><li><kbd>J</kbd>${d.j[0].n}</li><li><kbd>K</kbd>${d.k.n}</li><li><kbd>L</kbd>${d.l.n}</li><li class="sup"><kbd>U</kbd>${(SKINS[skinOf(id)]?.u || d.u).n}</li></ul>`;
     $('#info').style.setProperty('--c', d.color);
   }
 
@@ -141,13 +142,13 @@ export class UI {
     this.floats.forEach(f => { f.t = 9; f.e.style.opacity = 0; }); this.setPlayer(); this.kos();
     this.msg(MAP_NAMES[G.mapKey], 'soft', 2.6);
   }
-  setPlayer() { const p = this.G.player; for (const [f, c] of this.cards) c.c.classList.toggle('me', f === p); const d = p.def; const L = { punch: d.j[0].n, kick: d.k.n, special: d.l.n, super: d.u.n }; for (const k in L) $(`#acts [data-act=${k}] span`).textContent = L[k]; $('#acts').style.setProperty('--c', d.color); this.arrow.textContent = 'TOI'; }
+  setPlayer() { const p = this.G.player; for (const [f, c] of this.cards) c.c.classList.toggle('me', f === p); const d = p.def; const L = { punch: d.j[0].n, kick: d.k.n, special: d.l.n, super: p.ult.s || p.ult.n }; for (const k in L) $(`#acts [data-act=${k}] span`).textContent = L[k]; $('#acts').style.setProperty('--c', d.color); this.arrow.textContent = 'TOI'; }
   kos() { const k = this.G.koCount; $('#ko').innerHTML = `<b>${k[0]}</b><span>KO</span><b>${k[1]}</b>`; }
   ko(f) { this.kos(); this.cards.get(f).c.classList.add('dead'); this.msg(`${f.def.short} est KO !`, f.team ? 'good' : 'bad', 1.5); }
   fight() { this.msg('COMBAT !', 'huge', 1.3); }
   msg(t, cls, dur) { const m = el('m ' + cls); m.textContent = t; $('#msg').replaceChildren(m); clearTimeout(this.mt); this.mt = setTimeout(() => m.remove(), dur * 1000); }
   toast(t) { const m = $('#toast'); m.textContent = t; m.classList.remove('on'); void m.offsetWidth; m.classList.add('on'); }
-  banner(f) { const c = $('#cut'); c.innerHTML = `<img alt="" src="${this.G.face(f)}"><div><small>${f.def.name}</small><strong>${f.def.u.n}</strong></div>`; c.style.setProperty('--c', f.def.color); c.className = ''; void c.offsetWidth; c.className = 'on' + (f.team ? ' r' : ''); }
+  banner(f) { const c = $('#cut'); c.innerHTML = `<img alt="" src="${this.G.face(f)}"><div><small>${f.def.name}</small><strong>${f.ult.n}</strong></div>`; c.style.setProperty('--c', f.def.color); c.className = ''; void c.offsetWidth; c.className = 'on' + (f.team ? ' r' : ''); }
   combo(n, dmg) { const c = $('#combo'); if (!n) { c.className = ''; return; } c.innerHTML = `<b>${n}</b> coups<small>${dmg} dégâts</small>`; c.className = ''; void c.offsetWidth; c.className = 'on'; }
   deny(a) { const b = $(`#acts [data-act=${a}]`); b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); }
   float(f, t, cls) { const o = this.floats[this.fi]; this.fi = (this.fi + 1) % this.floats.length; o.t = 0; o.x = f.pos.x + (Math.random() - 0.5) * 0.9; o.y = f.pos.y + f.def.h * 0.85 * f.sMul; o.z = f.pos.z; o.e.textContent = t; o.e.className = 'float ' + cls; }

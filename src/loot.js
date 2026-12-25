@@ -10,7 +10,7 @@ export const LOOT = {
   difficile: { min: 100, max: 180, gold: 0.12 },
 };
 // codes secrets, utilisables une fois par appareil (majuscules et minuscules acceptées)
-export const CODES = { kahil: { coins: 1000000 }, aylan: { chests: 100 }, maman: { pass: true }, pass: { pass: true }, ali: { pass: true }, 67: { chests: 1000 }, 2027: { chests: 1000000 }, 2026: { cups: 1000000 }, piece: { inf: true } };
+export const CODES = { kahil: { coins: 1000000 }, aylan: { chests: 100 }, maman: { pass: true }, pass: { pass: true }, ali: { pass: true }, 67: { chests: 1000 }, 2027: { chests: 1000000 }, 2026: { cups: 1000000 }, piece: { inf: true }, win: { rich: true } };
 // trophées : 10 par partie terminée, et 10 coffres chaque fois qu'on passe un nouveau millier
 export const CUPS = 10, CUP_STEP = 1000, CUP_CHESTS = 10;
 // deux pass avancent ensemble d'une case par partie terminée. Voie gratuite (f) ; voie dorée (p), débloquée avec des pièces du jeu.
@@ -36,20 +36,23 @@ function load() {
   if (b.wear) { for (const i in b.wear) if (Object.hasOwn(byId, i) && (b.wear[i] === 'or' ? gold.includes(i) : skins.includes(b.wear[i]) && SKINS[b.wear[i]].f === i)) wear[i] = b.wear[i]; } else for (const i of ids(b.on)) if (gold.includes(i)) wear[i] = 'or';
   // avancement d'un pass ; avant la voie dorée, les coffres gratuits étaient donnés aussitôt
   const prog = (o, len) => { const pass = Math.min(len, int(o.pass)), got = a => [...new Set(a)].filter(n => Number.isInteger(n) && n > 0 && n <= pass); return { pass, plus: o.plus === true, season: int(o.season) || 1, gf: Array.isArray(o.gf) ? got(o.gf) : Array.from({ length: pass }, (_, i) => i + 1), gp: Array.isArray(o.gp) ? got(o.gp) : [] }; };
-  return { coins: int(b.coins), cups: int(b.cups), gold, skins, wear, chests: count(b.chests), ...prog(b, PASSES.s.len), gal: prog(b.gal || {}, PASSES.g.len), inf: b.inf === true,
+  return { coins: int(b.coins), cups: int(b.cups), gold, skins, wear, chests: count(b.chests), ...prog(b, PASSES.s.len), gal: prog(b.gal || {}, PASSES.g.len), inf: b.inf === true, rich: b.rich === true,
     // les codes qui finissent le pass resservent une fois à l'arrivée du Pass Galaxie
     codes: Array.isArray(b.codes) ? b.codes.filter(k => Object.hasOwn(CODES, k) && (b.gal || !CODES[k].pass)) : [] };
 }
 export const bag = load();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(bag)); } catch { /* idem */ } };
 
+// pièces infinies (code WIN) : tout est achetable et rien n'est retiré
+export const canPay = p => bag.rich || bag.coins >= p;
+const pay = p => { if (!bag.rich) bag.coins -= p; };
 export const chestCount = () => bag.chests.facile + bag.chests.normal + bag.chests.difficile;
 // ---------- skins : clé 'or' ou identifiant de skins.js ----------
 export const skinOf = f => bag.wear[f] || null;
 export const owns = (f, key) => key === 'or' ? bag.gold.includes(f) : bag.skins.includes(key);
 export const priceOf = key => key === 'or' ? SKIN_PRICE : SKINS[key].price;
 function unlock(f, key = 'or') { if (key === 'or') bag.gold.push(f); else bag.skins.push(key); bag.wear[f] = key; }
-export function buySkin(f, key) { const p = priceOf(key); if (!p || owns(f, key) || bag.coins < p) return false; bag.coins -= p; unlock(f, key); save(); return true; }
+export function buySkin(f, key) { const p = priceOf(key); if (!p || owns(f, key) || !canPay(p)) return false; pay(p); unlock(f, key); save(); return true; }
 export function wearSkin(f, key) { if (!owns(f, key)) return; if (bag.wear[f] === key) delete bag.wear[f]; else bag.wear[f] = key; save(); }
 
 // ---------- pass ----------
@@ -65,7 +68,7 @@ function take(k, t, n, out) {
 const none = () => ({ coins: 0, chests: 0, cups: 0, skins: [] });
 export function claim(k, t, n) { if (!canClaim(k, t, n)) return null; const out = none(); take(k, t, n, out); save(); return out; }
 export function claimAll(k) { if (!waiting(k)) return null; const out = none(); for (let n = 1; n <= prog(k).pass; n++) for (const t of ['f', 'p']) if (canClaim(k, t, n)) take(k, t, n, out); save(); return out; }
-export function buyPlus(k) { const o = prog(k), p = PASSES[k].price; if (o.plus || bag.coins < p) return false; bag.coins -= p; o.plus = true; save(); return true; }
+export function buyPlus(k) { const o = prog(k), p = PASSES[k].price; if (o.plus || !canPay(p)) return false; pay(p); o.plus = true; save(); return true; }
 export const seasonOver = k => prog(k).pass >= PASSES[k].len && !waiting(k);
 export function newSeason(k) { if (!seasonOver(k)) return false; const o = prog(k); Object.assign(o, { pass: 0, gf: [], gp: [], plus: false, season: o.season + 1 }); save(); return true; }
 
@@ -93,5 +96,5 @@ export function openAll() {
 }
 export function useCode(text) {
   const k = text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^[.\s]+|[.\s]+$/g, '').replace(/^pieces$/, 'piece'); if (!Object.hasOwn(CODES, k)) return { ok: false, why: 'unknown' }; if (bag.codes.includes(k)) return { ok: false, why: 'used' };
-  const { coins = 0, cups = 0, pass = false, inf = false } = CODES[k]; let { chests = 0 } = CODES[k]; if (pass && Object.keys(PASSES).every(p => prog(p).pass >= PASSES[p].len)) return { ok: false, why: 'full' }; bag.codes.push(k); bag.coins += coins; bag.chests.normal += chests; if (cups) chests += addCups(cups); if (pass) for (const p in PASSES) prog(p).pass = PASSES[p].len; if (inf) bag.inf = true; save(); return { ok: true, inf, coins, cups, chests, pass };
+  const { coins = 0, cups = 0, pass = false, inf = false, rich = false } = CODES[k]; let { chests = 0 } = CODES[k]; if (pass && Object.keys(PASSES).every(p => prog(p).pass >= PASSES[p].len)) return { ok: false, why: 'full' }; bag.codes.push(k); bag.coins += coins; bag.chests.normal += chests; if (cups) chests += addCups(cups); if (pass) for (const p in PASSES) prog(p).pass = PASSES[p].len; if (inf) bag.inf = true; if (rich) bag.rich = true; save(); return { ok: true, inf, rich, coins, cups, chests, pass };
 }
