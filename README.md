@@ -1,6 +1,6 @@
 # PAPI ET SUN ROKU
 
-Jeu de combat 3D en 3 contre 3 ou 1 contre 1, avec treize combattants (Three.js). `index.html` est autonome : il contient le jeu, Three.js et les polices, et marche hors connexion.
+Jeu de combat 3D en 3 contre 3 ou 1 contre 1, avec dix-huit combattants (Three.js). `index.html` est autonome : il contient le jeu, Three.js et les polices, et marche hors connexion.
 
 ## Lancer
 - Double-clic sur `index.html`, ou `npm start` puis http://localhost:5180 (l'adresse pour téléphone s'affiche aussi).
@@ -15,6 +15,7 @@ Le code est dans `src/`. Après une modification : `npm install` (la première f
 | `anim.js` | gardes, coups, victoire, KO |
 | `fighter.js` | physique, enchaînements, collisions, réactions |
 | `powers.js` | projectiles et super attaques |
+| `models2.js`, `powers2.js` | les cinq derniers combattants, leurs attaques et les nouvelles attaques suprêmes |
 | `ai.js` | alliés et ennemis |
 | `maps.js`, `arena.js` | les six maps (tirées au hasard), dont le temple |
 | `fx.js`, `audio.js`, `music.js` | effets, bruitages, musiques originales |
