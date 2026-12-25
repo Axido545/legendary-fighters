@@ -13,6 +13,7 @@ export const LOOT = {
 export const BOXES = {
   epique: { n: 'Coffre Épique', price: 5000, min: 500, max: 1500, bonus: 0.1, odds: { rare: 40, epique: 17, legendaire: 10, mythique: 1 } },
   mythique: { n: 'Coffre Mythique', price: 25000, min: 3000, max: 8000, bonus: 0.02, odds: { rare: 20, epique: 35, legendaire: 25, mythique: 5 } },
+  supreme: { n: 'Coffre Suprême', rar: 'divin', price: 5000000000, min: 1000000, max: 5000000, odds: { divin: 100 }, sure: true }, // toujours un skin suprême, jamais en double
 };
 // pièces reçues quand tous les skins de la rareté tirée sont déjà trouvés
 const DUP = { rare: 1500, epique: 3000, legendaire: 6000, mythique: 50000 };
@@ -98,7 +99,9 @@ function drawBox(t, rnd = Math.random) {
   }
   bag.coins += r.coins; return r;
 }
-export function buyBox(t, rnd) { if (!canPay(BOXES[t].price)) return null; pay(BOXES[t].price); const r = drawBox(t, rnd); save(); return r; }
+// vrai quand le coffre garanti n'a plus rien à donner
+export const boxEmpty = t => !!BOXES[t].sure && [...BOX_SKINS, ...SHOP].every(s => !BOXES[t].odds[s.rar] || bag.skins.includes(s.id));
+export function buyBox(t, rnd) { if (!canPay(BOXES[t].price) || boxEmpty(t)) return null; pay(BOXES[t].price); const r = drawBox(t, rnd); save(); return r; }
 // retire un coffre et enregistre aussitôt son contenu, même si l'animation est interrompue
 export function openChest(rnd = Math.random, keep = true) {
   for (const t of ['mythique', 'epique']) if (bag.box[t]) { bag.box[t]--; const r = drawBox(t, rnd); if (keep) save(); return r; }

@@ -25,6 +25,13 @@ function sword(b, x, tilt, grip) {
   part(b, box(0.08, 0.95, 0.06, 0.02), '#1b1722', at(-0.1), r); part(b, box(0.2, 0.04, 0.12, 0.01), GOLD, at(0.4), r); part(b, cyl(0.035, 0.035, 0.3, 8), grip, at(0.56), r); part(b, sph(0.05, 8, 6), GOLD, at(0.72));
 }
 
+// soleil de lumière dans le dos des skins suprêmes
+function sun(m, y, z, r, c1, c2) {
+  const o = bone(m.J.tor, [0, y, z]); glow(o, tor(r, 0.045, Math.PI * 2, 30), c1); glow(o, tor(r * 0.8, 0.02, Math.PI * 2, 28), '#ffffff');
+  for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283, l = r * (i % 2 ? 0.36 : 0.7), g = cone(0.085, l, 4); g.translate(0, l / 2, 0); glow(o, g, i % 2 ? c2 : c1, [Math.sin(a) * r * 1.07, Math.cos(a) * r * 1.07, 0], [0, 0, -a], [1, 1, 0.45]); } dang(m, o, 0.04, 0.15); return o;
+}
+function pads(m, k, gem) { return ['L', 'R'].map(q => { const b = bone(m.J['a' + q]), s = q === 'L' ? 1 : -1; part(b, sph(0.2 * k, 14, 9), GOLD, [s * 0.03, 0.05, 0], [0, 0, 0], [1.1, 0.75, 1.1]); spike(b, '#fff0a0', [s * 0.1, 0.12, 0], [s * 0.8, 1, 0], 0.3 * k, 0.08 * k, 5); glow(b, new THREE.OctahedronGeometry(0.06 * k), gem, [s * 0.05, 0.08, 0.2 * k]); return b; }); }
+
 const S = [
   // ---------- boutique ----------
   // u et sup : ce skin remplace la super attaque du combattant (voir SUPERS dans powers.js)
@@ -124,6 +131,26 @@ const S = [
   { id: 'champion', f: 'ali', name: 'Ali Champion', rar: 'legendaire', price: 6000, desc: 'La couronne, la médaille et les claquettes de gala.',
     map: { '#17357c': '#1b1824', '#0f2558': '#0f0d15', '#e0243c': '#f2c14a', '#12306e': '#1b1824', '#3f6fd0': '#f2c14a' },
     acc(m) { const h = bone(m.J.hd), t = bone(m.J.tor), d = bone(m.J.tor, [0, 0.52, 0.27]); crown(h, 0.98, 0.25); for (const s of [1, -1]) part(t, box(0.06, 0.3, 0.03, 0.01), '#3f7be8', [s * 0.07, 0.42, 0.33], [-0.1, 0, s * -0.42]); part(d, cyl(0.105, 0.105, 0.035, 16), GOLD, [0, -0.27, 0.09], FLAT); part(d, cyl(0.06, 0.06, 0.045, 12), '#fff0a0', [0, -0.27, 0.09], FLAT); dang(m, d, 0.08, 0.3); return [h, t, d]; } },
+  // ---------- à gagner seulement dans le Coffre Suprême ----------
+  { id: 'rokusup', f: 'bebe', name: 'Sun Roku Suprême', rar: 'divin', box: true, desc: 'Attaque en plus : la Boule Suprême, une boule d’énergie plus grosse qu’une maison !', spark: ['#7fe9ff', '#ffffff', '#ffe14a'], sx: { k: 'boule', n: 'Boule Suprême', s: 'Suprême', color: '#5fd8ff', cd: 25 },
+    map: { '#17141f': '#e8f8ff', '#2f9bd8': '#fffaf0', '#ffd23e': '#ffc22e', '#ff7a2f': '#2a7cf0', '#e23c35': '#2a7cf0', '#fffaf0': '#ffe9a0' },
+    acc(m) {
+      const t = bone(m.J.tor), h = bone(m.J.hd), o = sun(m, 0.5, -0.58, 0.8, '#5fd8ff', '#ffe14a'); for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283; glow(o, sph(0.1, 12, 9), '#ffb01e', [Math.sin(a) * 1.42, Math.cos(a) * 1.42, 0]); glow(o, new THREE.OctahedronGeometry(0.045), '#ffffff', [Math.sin(a) * 1.42, Math.cos(a) * 1.42, 0.09]); }
+      part(h, tor(0.45, 0.045, Math.PI * 2, 24), GOLD, [0, 0.62, 0.02], [Math.PI / 2 - 0.12, 0, 0]); glow(h, new THREE.OctahedronGeometry(0.1), '#5fd8ff', [0, 0.68, 0.48], [0, 0, 0], [0.8, 1.3, 0.6]);
+      part(t, cyl(0.11, 0.11, 0.05, 6), GOLD, [0, 0.3, 0.34], [Math.PI / 2 - 0.1, 0, 0]); glow(t, new THREE.OctahedronGeometry(0.07), '#5fd8ff', [0, 0.3, 0.38]); return [t, h, o, ...pads(m, 0.9, '#5fd8ff')];
+    } },
+  { id: 'papisup', f: 'maitre', name: 'Papi Suprême', rar: 'divin', box: true, desc: 'Attaque en plus : le Bâton Suprême, si long qu’il balaie toute l’arène !', spark: ['#7dffb0', '#ffe97a', '#ffffff'], sx: { k: 'baton', n: 'Bâton Suprême', s: 'Suprême', color: '#4fe89a', cd: 25 },
+    map: { '#17736f': '#fffaf0', '#f2b632': '#ffc22e', '#c8302b': '#18a868', '#efe6d2': '#ffd23e', '#8f2320': '#18a868', '#e8bd5c': '#fffaf0', '#a87427': '#ffc22e', '#c4933c': '#ffe9a0', '#a9722f': '#ffc22e' },
+    acc(m) {
+      const h = bone(m.J.hd), t = bone(m.J.tor), o = sun(m, 0.62, -0.62, 0.86, '#ffe14a', '#4fe89a'); glow(h, new THREE.OctahedronGeometry(0.15), '#4fe89a', [0, 1.38, -0.16], [0, 0, 0], [0.8, 1.4, 0.8]); glow(h, tor(0.24, 0.022, Math.PI * 2, 22), '#ffe14a', [0, 1.38, -0.16], [1.35, 0.25, 0]);
+      part(t, tor(0.13, 0.035), '#18a868', [0, 0.28, 0.32], [-0.1, 0, 0]); part(t, cyl(0.05, 0.05, 0.05, 6), GOLD, [0, 0.28, 0.32], FLAT); return [h, t, o, ...pads(m, 1, '#4fe89a'), cape(m, 0.6, -0.3, 0.95, 1.05, '#18a868', '#ffd23e')];
+    } },
+  { id: 'feusup', f: 'feu', name: 'Feu Suprême', rar: 'divin', box: true, desc: 'Attaque en plus : le Cercle de feu Suprême, il se referme et tout explose !', spark: ['#ffffff', '#ffe14a', '#ff4a1a'], sx: { k: 'cercle', n: 'Cercle de feu Suprême', s: 'Suprême', color: '#ff8a2e', cd: 25 },
+    map: { '#ff7a1e': '#ffb52e', '#ffd23e': '#ffffff', '#ff9238': '#ffd23e', '#ff6a2a': '#ffc22e', '#e06a1e': '#e09a1e', '#e8330f': '#ff3b1e', '#f0410f': '#ff5a1e', '#ff9a1e': '#ffd23e', '#ffe46a': '#ffffff', '#7a1a0c': '#7a3a0c', '#8f1200': '#c81e0e', '#c8302b': '#ff3b1e', '#8f1f1a': '#c82a12', '#a8320f': '#d89a1e', '#3b2229': '#fffaf0', '#54303a': '#ffe9a0' },
+    acc(m) {
+      const t = bone(m.J.tor), o = sun(m, 0.55, -0.6, 0.82, '#ffb01e', '#ff4a1a'), out = [t, o]; for (const s of [1, -1]) { const w = bone(m.J.tor, [s * 0.14, 0.4, -0.3]); w.rotation.y = s * 0.3; [[0.95, 1.5, '#ffffff'], [1.25, 1.35, '#ffe14a'], [1.55, 1.1, '#ffb01e'], [1.85, 0.8, '#ff4a1a']].forEach(([a, l, c], i) => { const g = cone(0.12, l, 5); g.translate(0, l / 2, 0); glow(w, g, c, [0, 0, i * 0.02], [0, 0, -s * a], [1, 1, 0.4]); }); dang(m, w, 0.2, 0.4, s); out.push(w); }
+      part(t, new THREE.OctahedronGeometry(0.13), GOLD, [0, 0.4, 0.28], [0, 0, 0], [1, 1.3, 0.6]); glow(t, new THREE.OctahedronGeometry(0.07), '#ff4a1a', [0, 0.4, 0.36]); return [...out, ...pads(m, 0.95, '#ff4a1a')];
+    } },
   // ---------- à gagner seulement dans les coffres épiques et mythiques ----------
   { id: 'megalodon', f: 'requin', name: 'Mégalodon', rar: 'mythique', box: true, desc: 'Le plus grand requin de tous les temps. Sa super attaque le rend géant !', spark: ['#3fe9ff', '#2a5cff'], u: { n: 'Transformation Mégalodon', s: 'Mode Méga', m: 'Mégalodon', color: '#2ab8ff' }, sup: 'kaiju',
     map: { '#3f86c9': '#1c2740', '#2b5f9c': '#0f1628', '#ff6a3e': '#19e0ff', '#7d8796': '#19e0ff', '#aab6c4': '#c8fbff', '#1f4a7e': '#0a1020' },

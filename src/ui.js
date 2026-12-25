@@ -4,7 +4,7 @@ import { ROSTER, byId, DIFF } from './roster.js';
 import { sfx, toggleMute, isMuted, isMusicOn, setMusicOn } from './audio.js';
 import { clamp } from './util.js';
 import { gfx, setPref } from './gfx.js';
-import { bag, canPay, BOXES, buyBox, LOOT, priceOf, buySkin, wearSkin, skinOf, owns, useCode, PASSES, prog, reward, canClaim, waiting, claim, claimAll, buyPlus, seasonOver, newSeason, chestCount, CUP_STEP, CUP_CHESTS } from './loot.js';
+import { bag, canPay, BOXES, buyBox, boxEmpty, LOOT, priceOf, buySkin, wearSkin, skinOf, owns, useCode, PASSES, prog, reward, canClaim, waiting, claim, claimAll, buyPlus, seasonOver, newSeason, chestCount, CUP_STEP, CUP_CHESTS } from './loot.js';
 import { SKINS, SHOP, BOX_SKINS, PASS_SKINS, RARITY } from './skins.js';
 import { MAP_NAMES } from './maps.js';
 
@@ -12,7 +12,7 @@ const fr = n => n.toLocaleString('fr-FR'), short = n => n.toLocaleString('fr-FR'
 const boxes = n => { const s = short(n); return s + (/M/.test(s) ? ' DE' : '') + ' COFFRES'; };
 const CUP = '<svg class="cup" viewBox="0 0 32 30" aria-hidden="true"><path d="M8 5H3c0 7 3 10 7 11M24 5h5c0 7-3 10-7 11" fill="none" stroke="#ffc93c" stroke-width="3"/><path d="M8 2h16v9a8 8 0 0 1-16 0zM14 18h4v5h-4zM9 23h14v5H9z" fill="#ffc93c"/></svg>';
 const CHEST = '<svg class="cof" viewBox="0 0 32 28" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9h8a9 9 0 0 1 9 9v13H3z" fill="#b32a26"/><path d="M3 11.5h26v3.5H3zM7 4.5h3.5V25H7zM21.500 4.500H25V25h-3.500z" fill="#ffc93c"/><path d="M13 10h6v7h-6z" fill="#ffc93c" stroke="#2a1218"/><path d="M3 12a9 9 0 0 1 9-9h8a9 9 0 0 1 9 9v13H3z" fill="none" stroke="#2a1218" stroke-width="2"/></svg>';
-const BOX_ICON = { epique: CHEST.replaceAll('#b32a26', '#7a35c8'), mythique: CHEST.replaceAll('#b32a26', '#2b1226').replaceAll('#ffc93c', '#ff4238') };
+const BOX_ICON = { epique: CHEST.replaceAll('#b32a26', '#7a35c8'), mythique: CHEST.replaceAll('#b32a26', '#2b1226').replaceAll('#ffc93c', '#ff4238'), supreme: CHEST.replaceAll('#b32a26', '#2a6cf0').replaceAll('#ffc93c', '#ffe97a') };
 const pl = (n, w) => `${fr(n)} ${w}${n > 1 ? 's' : ''}`;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const el = (cls, html = '', tag = 'div') => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };
@@ -103,7 +103,7 @@ export class UI {
   tab(k, key) {
     this.shopTab = k; $('#shelf').classList.toggle('boxes', k === 'box');
     if (k === 'box') {
-      $('#shelf').replaceChildren(...Object.entries(BOXES).map(([t, B]) => { const b = el('ware', `${BOX_ICON[t]}<span>${B.n}</span><em><i class="coin"></i>${money(B.price)}</em>`, 'button'); b.type = 'button'; b.dataset.box = t; b.style.setProperty('--r', RARITY[t].c); b.onclick = () => { sfx('swap'); this.say(''); this.pickBox(t); }; return b; }), el('inbox', 'Skins à gagner seulement dans ces coffres', 'p'), ...BOX_SKINS.map(s => this.card({ f: s.f, key: s.id })));
+      $('#shelf').replaceChildren(...Object.entries(BOXES).map(([t, B]) => { const b = el('ware', `${BOX_ICON[t]}<span>${B.n}</span><em><i class="coin"></i>${money(B.price)}</em>`, 'button'); b.type = 'button'; b.dataset.box = t; b.style.setProperty('--r', RARITY[B.rar || t].c); b.onclick = () => { sfx('swap'); this.say(''); this.pickBox(t); }; return b; }), el('inbox', 'Skins à gagner seulement dans ces coffres', 'p'), ...BOX_SKINS.map(s => this.card({ f: s.f, key: s.id })));
       $('#shelf').scrollTop = 0; $('#odds').hidden = true; if (SKINS[key]?.box) { this.pickSkin({ f: SKINS[key].f, key }); return; } this.pickBox(BOXES[key] ? key : 'epique'); return;
     }
     const L = k === 'or' ? ROSTER.map(d => ({ f: d.id, key: 'or' })) : (k === 'pass' ? PASS_SKINS : SHOP).map(s => ({ f: s.f, key: s.id }));
@@ -112,10 +112,10 @@ export class UI {
   }
   pickBox(t) { this.ware = { box: t }; this.G.showBox(t); this.shop(); }
   boxPanel(t) {
-    const B = BOXES[t], b = $('#shop-buy'); this.marks(null, null); $$('.ware').forEach(e => e.classList.toggle('sel', e.dataset.box === t));
-    $('#shop-name').innerHTML = `<b style="--r:${RARITY[t].c}">${RARITY[t].n}</b><h3>${B.n}</h3><small>${fr(B.min)} à ${fr(B.max)} pièces, et peut-être un skin</small>`;
-    $('#shop-desc').innerHTML = Object.entries(B.odds).map(([q, n]) => `<span class="chance" style="--r:${RARITY[q].c}">${RARITY[q].n} ${n} %</span>`).join('');
-    b.disabled = !canPay(B.price); b.className = 'btn sm big'; b.innerHTML = `OUVRIR <i class="coin"></i>${money(B.price)}`; if (b.disabled) this.say(`Il te manque ${fr(B.price - bag.coins)} pièces. Joue et ouvre des coffres !`);
+    const B = BOXES[t], b = $('#shop-buy'), Q = RARITY[B.rar || t], none = boxEmpty(t); this.marks(null, null); $$('.ware').forEach(e => e.classList.toggle('sel', e.dataset.box === t));
+    $('#shop-name').innerHTML = `<b style="--r:${Q.c}">${Q.n}</b><h3>${B.n}</h3><small>${B.sure ? 'Un skin suprême à chaque fois, avec une attaque en plus' : `${fr(B.min)} à ${fr(B.max)} pièces, et peut-être un skin`}</small>`;
+    $('#shop-desc').innerHTML = Object.entries(B.odds).map(([q, n]) => `<span class="chance" style="--r:${RARITY[q].c}">${B.sure ? 'Skin suprême' : RARITY[q].n} ${n} %</span>`).join('');
+    b.disabled = none || !canPay(B.price); b.className = 'btn sm big'; b.innerHTML = none ? 'TOUT GAGNÉ !' : `OUVRIR <i class="coin"></i>${money(B.price)}`; if (none) this.say('Bravo, tu as déjà tous les skins suprêmes !', 'ok'); else if (b.disabled) this.say(`Il te manque ${fr(B.price - bag.coins)} pièces. Joue et ouvre des coffres !`);
   }
   pickSkin(o) { this.ware = o; if (this.G.phase === 'shop') this.G.tryOn(o.f, o.key); else this.G.toShop(o.f, o.key); this.shop(); }
   // état de chaque vignette : choisie, portée, possédée
@@ -129,7 +129,7 @@ export class UI {
   }
   shopAct() {
     if (this.ware.box) { const r = buyBox(this.ware.box); if (r) this.G.toChest(false, r); return; }
-    const { f, key } = this.ware; if (owns(f, key)) { wearSkin(f, key); sfx('swap'); this.say(''); } else if (SKINS[key]?.box) { this.pickBox(SKINS[key].rar === 'rare' ? 'epique' : 'mythique'); $('#shop .sheet').scrollTop = 0; return; } else if (!priceOf(key)) { this.pk = SKINS[key].in; this.G.toMenu(); this.show('pass'); this.pass(true); return; } else if (buySkin(f, key)) { sfx('jackpot'); this.G.tryOn(f, key); this.say('Il est à toi, et déjà équipé !', 'ok'); } else return; this.shop(); }
+    const { f, key } = this.ware; if (owns(f, key)) { wearSkin(f, key); sfx('swap'); this.say(''); } else if (SKINS[key]?.box) { this.pickBox({ rare: 'epique', divin: 'supreme' }[SKINS[key].rar] || 'mythique'); $('#shop .sheet').scrollTop = 0; return; } else if (!priceOf(key)) { this.pk = SKINS[key].in; this.G.toMenu(); this.show('pass'); this.pass(true); return; } else if (buySkin(f, key)) { sfx('jackpot'); this.G.tryOn(f, key); this.say('Il est à toi, et déjà équipé !', 'ok'); } else return; this.shop(); }
   chest() { this.show('chest'); $('#loot').innerHTML = ''; $('#chest nav').hidden = true; $('#chest').classList.remove('skin'); }
   loot(r) {
     const n = chestCount(), d = r.skin && byId[r.skin], s = SKINS[r.key], many = r.skins?.length > 1; this.bank();

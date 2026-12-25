@@ -20,6 +20,14 @@ function bolt(G, p, w = 1) {
   const c = { x: p.x, y: 0.5, z: p.z }; G.fx.column(p, '#8a5cff', 0.42 * w, 11, 0.24, '#fff6b0'); G.fx.ring(c, '#ffe23e', 2.2 * w, 0.35); G.fx.spark(c, ['#fff6b0', '#ffe23e', '#a88cff'], 16, { v: 9, life: 0.4, s: 0.34, up: 0.6 }); G.fx.light(c, '#fff0a0', 90, 0.25); sfx('zap');
 }
 
+// attaques suprêmes : pose bras levés et intouchable pendant l'attaque, puis explosion finale que personne n'évite
+const holdPose = (f, c) => { f.setState('scripted'); f.sClip = 'raise'; f.sU = 1; f.inv = 99; f.glowC = c; };
+const release = f => { f.glowC = null; f.inv = f.alive ? Math.min(f.inv, 0.8) : 0; if (f.state === 'scripted') f.setState('free'); };
+function finale(G, f, c, c1, c2) {
+  G.fx.explosion(c, c1, 5, true); for (const [q, r, k] of [['#ffffff', 14, 0.6], [c1, 12, 0.8], [c2, 9, 1]]) G.fx.ring(c, q, r, k); G.fx.debris(c, 34, c2, 14); for (let i = 0; i < 6; i++) G.fx.column({ x: Math.cos(i * 1.047) * 6, z: Math.sin(i * 1.047) * 6 }, c1, 0.7, 12, 0.6);
+  G.fx.light(c, c1, 200, 0.7); G.fx.shake = 1.2; sfx('boom'); sfx('gong'); for (const e of G.foes(f)) { e.inv = 0; e.juggle = 0; } area(G, f, c, 30, { dmg: 260, kb: 9, up: 9 }); release(f); f.inv = 0.8;
+}
+
 // ---------- projectiles ----------
 export function launch(G, f, kind) {
   const p = props(), dir = new THREE.Vector3(Math.sin(f.yaw), 0, Math.cos(f.yaw)), at = f.pos.clone().addScaledVector(dir, 0.9); at.y += f.def.h * 0.5;
@@ -254,6 +262,54 @@ export const SUPERS = {
         if (big) { big.position.y -= 21 * dt; if (big.position.y < 0.3) { const c = big.position.clone().setY(0.4); G.fx.explosion(c, '#4a8dff', 3, true); G.fx.ring(c, '#ff5a6a', 6, 0.6); G.fx.debris(c, 20, '#c9d8ff', 10); G.fx.shake = 0.8; sfx('boom'); sfx('slap'); area(G, f, c, 3.4, { dmg: 58, kb: 9, up: 8 }); return true; } }
         return t > 6;
       }, dispose() { L.forEach(o => G.scene.remove(o.m)); if (big) G.scene.remove(big); },
+    };
+  },
+  // Boule Suprême : une énorme boule d'énergie portée à bout de bras, puis lancée
+  boule(G, f) {
+    const p = props(), Y = '#5fd8ff', m = new THREE.Group(), a = new THREE.Mesh(p.orb, new THREE.MeshBasicMaterial({ color: '#ffffff' })), b = new THREE.Mesh(p.orb, add('#5fd8ff', 0.6)), d = new THREE.Mesh(p.orb, add('#2a6cff', 0.35)); a.scale.setScalar(0.72); b.scale.setScalar(0.92); d.scale.setScalar(1.12); m.add(a, b, d); G.scene.add(m);
+    let t = 0, z = 0, go = null, done = 0; const from = new THREE.Vector3(); holdPose(f, Y); sfx('dragon');
+    return {
+      update(dt) {
+        t += dt; if (!f.alive || !done && !G.foes(f).length) return true; const u = Math.min(1, t / 1.9);
+        if (!go) { m.scale.setScalar(0.2 + 2.9 * u); m.position.set(f.pos.x, f.def.h + 0.7 + 3 * u + Math.sin(t * 9) * 0.06, f.pos.z); G.fx.gather(m.position, Y, 4, 4 * u + 1); G.fx.spark(m.position, [Y, '#ffffff', '#ffe14a'], 2, { v: 3, life: 0.4, s: 0.45, r: 2.6 * u }); G.fx.aura(f.pos, Y, 4, 1.4, 2, 0.9); G.fx.shake = Math.max(G.fx.shake, 0.1 * u); if (t > 1.95) { const T = G.foes(f); go = new THREE.Vector3(); T.forEach(e => go.add(e.pos)); go.divideScalar(T.length).setY(0.6); from.copy(m.position); f.yaw = Math.atan2(go.x - f.pos.x, go.z - f.pos.z); f.sClip = 'cast'; sfx('laser'); G.fx.ring({ x: go.x, y: 0, z: go.z }, '#ff5a3a', 6, 0.7, { r0: 5.8 }); } return false; }
+        if (!done) { z = Math.min(1, z + dt / 0.65); m.position.lerpVectors(from, go, z * z); m.scale.setScalar(3.1 + Math.sin(t * 40) * 0.1); G.fx.spark(m.position, [Y, '#ffffff'], 4, { v: 2, life: 0.5, s: 0.6, r: 2.4 }); if (z >= 1) { done = t; finale(G, f, go, Y, '#ffe14a'); } return false; }
+        const v = (t - done) / 0.6; m.scale.setScalar(3.1 + v * 7); a.visible = v < 0.25; b.material.opacity = Math.max(0, 0.6 * (1 - v)); d.material.opacity = Math.max(0, 0.35 * (1 - v)); return v >= 1;
+      }, dispose() { G.scene.remove(m); for (const q of [a, b, d]) q.material.dispose(); release(f); },
+    };
+  },
+  // Bâton Suprême : le bâton grandit, balaie toute l'arène deux fois, puis s'abat
+  baton(G, f) {
+    const p = props(), Y = '#4fe89a', m = new THREE.Group(), L = 27, mk = (g, c) => { const q = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: c })); m.add(q); return q; };
+    p.stick ||= new THREE.CylinderGeometry(0.42, 0.42, 1, 12); mk(p.stick, '#ffc22e').scale.y = L; for (const s of [1, -1]) { const e = mk(p.stick, '#fff0a0'); e.scale.set(1.5, 2, 1.5); e.position.y = s * (L / 2 - 1); const r = mk(p.stick, '#18a868'); r.scale.set(1.3, 0.7, 1.3); r.position.y = s * L * 0.25; } const g = mk(p.stick, Y); g.scale.set(1.25, 3, 1.25); m.children.forEach(q => { q.material.side = THREE.DoubleSide; }); G.scene.add(m);
+    const w = new THREE.Group(); G.scene.add(w); w.add(m); let t = 0, turn = 0, done = 0, fall = 0; const last = new Map(); holdPose(f, Y); sfx('charge');
+    return {
+      update(dt) {
+        t += dt; if (!f.alive || !done && !G.foes(f).length) return true; if (!done) G.fx.aura(f.pos, Y, 4, 1.4, 2, 0.9);
+        if (t < 0.8) { const u = t / 0.8; w.position.set(f.pos.x, f.def.h + 1 + 2 * u, f.pos.z); m.scale.set(0.3 + 0.7 * u, 0.08 + 0.92 * u, 0.3 + 0.7 * u); m.rotation.set(Math.PI / 2, 0, 0); w.rotation.y = t * 14; G.fx.spark(w.position, [Y, '#ffe14a', '#ffffff'], 2, { v: 4, life: 0.4, s: 0.4 }); return false; }
+        if (turn < 6.283 * 1.5) { // chaque demi-tour passe sur tout le monde
+          const k = 7.5 * dt; turn += k; w.rotation.y += k; w.position.y += (1.15 - w.position.y) * Math.min(1, dt * 12); w.position.x *= 1 - Math.min(1, dt * 6); w.position.z *= 1 - Math.min(1, dt * 6); m.scale.set(1, 1, 1); if (Math.floor(turn / 1.57) !== Math.floor((turn - k) / 1.57)) sfx('swing');
+          for (const s of [1, -1]) { const r = rand(4, 13) * s; G.fx.spark({ x: w.position.x + Math.sin(w.rotation.y) * r, y: 1.1, z: w.position.z + Math.cos(w.rotation.y) * r }, [Y, '#ffe14a'], 3, { v: 1.5, life: 0.4, s: 0.5 }); }
+          for (const e of G.foes(f)) { const dx = e.pos.x - w.position.x, dz = e.pos.z - w.position.z, c = Math.abs(dx * Math.cos(w.rotation.y) - dz * Math.sin(w.rotation.y)); if (c < 0.95 + e.r && t - (last.get(e) ?? -9) > 0.33) { last.set(e, t); if (e.hurt(f, { dmg: 26, kb: 2, up: 0, stun: 0.5, superHit: true, quiet: true }, w.position.x, w.position.z) === 'hit') G.impact(f, e, { heavy: true, quiet: true }, e.center()); } } return false;
+        }
+        if (!done) { fall += dt; const u = Math.min(1, fall / 0.75); if (u < 0.5) { w.position.y = 1.15 + 13 * u * 2; m.rotation.x = Math.PI / 2 * (1 - u * 2); } else { m.rotation.x = 0; w.position.y = 14.15 + L / 2 * 0 - (u - 0.5) * 2 * 1.2; } w.position.x *= 0.9; w.position.z *= 0.9; if (u >= 1) { done = t; finale(G, f, new THREE.Vector3(0, 0.4, 0), Y, '#ffe14a'); } return false; }
+        w.position.y -= 26 * dt * Math.max(0, t - done - 0.25); return t > done + 1.3;
+      }, dispose() { G.scene.remove(w); m.children.forEach(q => q.material.dispose()); release(f); },
+    };
+  },
+  // Cercle de feu Suprême : des murs de flammes se referment, puis tout explose au centre
+  cercle(G, f) {
+    const Y = '#ff8a2e', C = ['#ff5a1a', '#ffb01e', '#ff3b1e']; let t = 0, n = 0, next = 0.7, done = 0; holdPose(f, Y); sfx('charge'); G.fx.ring({ x: 0, y: 0, z: 0 }, Y, 13.5, 0.7, { r0: 13 });
+    return {
+      update(dt) {
+        t += dt; if (!f.alive || !done && !G.foes(f).length) return true; if (!done) { G.fx.aura(f.pos, Y, 5, 1.4, 3, 1); G.fx.spark({ x: 0, y: 1, z: 0 }, C, 2, { v: 5, up: 1.4, life: 0.6, s: 0.5, r: 1.5 }); }
+        if (n < 5 && t > next) { // 5 cercles de plus en plus petits
+          next = t + 0.34; const r = 12.5 - n * 2.5, N = Math.max(6, Math.round(r * 1.1)), o = n * 0.3; for (let i = 0; i < N; i++) { const a = o + i / N * 6.283, q = { x: Math.cos(a) * r, y: 0.3, z: Math.sin(a) * r }; G.fx.column(q, C[(i + n) % 3], 0.75, 5 + n * 0.8, 0.42, '#fff3b0'); G.fx.spark(q, C, 3, { v: 4, up: 1.5, life: 0.5, s: 0.5 }); }
+          G.fx.ring({ x: 0, y: 0, z: 0 }, C[n % 3], r, 0.4, { r0: r - 0.5 }); G.fx.shake = Math.max(G.fx.shake, 0.3); sfx('boom');
+          for (const e of G.foes(f)) { const d = Math.hypot(e.pos.x, e.pos.z) || 1; if (e.hurt(f, { dmg: 16, kb: 0, up: 0, stun: 0.5, superHit: true, quiet: true }, e.pos.x * 2, e.pos.z * 2) === 'hit') { G.impact(f, e, { heavy: true, quiet: true }, e.center()); if (d > r) { e.vel.x = -e.pos.x / d * 7; e.vel.z = -e.pos.z / d * 7; } } } n++;
+        }
+        if (n === 5 && !done && t > next + 0.25) { done = t; G.fx.column({ x: 0, z: 0 }, Y, 3.6, 18, 0.9, '#fff3b0'); finale(G, f, new THREE.Vector3(0, 0.4, 0), Y, '#ff3b1e'); }
+        return done && t > done + 0.8;
+      }, dispose() { release(f); },
     };
   },
   // Claquette Suprême : une pluie de claquettes en or, puis une claquette géante qui écrase toute l'arène

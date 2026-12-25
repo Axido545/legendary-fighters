@@ -71,7 +71,7 @@ class Game {
   showBox(t) {
     if (this.phase !== 'shop') { this.clearFight(); this.phase = 'shop'; this.paused = false; this.player = null; this.fighters = Object.values(this.all); this.camSnap = true; }
     this.hideChest(); this.phT = 0; const C = this.chest = this.chests[t], R = C.root; R.visible = true; R.position.set(0, 0, 0); R.rotation.set(0, -0.45, 0); C.lid.rotation.x = 0;
-    this.fx.ring(R.position, '#ffe26a', 2.6, 0.45); this.fx.spark(new THREE.Vector3(0, 0.8, 0), t === 'mythique' ? ['#ff4238', '#ffd23e'] : ['#c58aff', '#ffd23e'], 18, { v: 4, life: 0.6, s: 0.3, r: 0.6 });
+    this.fx.ring(R.position, '#ffe26a', 2.6, 0.45); this.fx.spark(new THREE.Vector3(0, 0.8, 0), t === 'supreme' ? ['#7fe9ff', '#ffe14a', '#ffffff'] : t === 'mythique' ? ['#ff4238', '#ffd23e'] : ['#c58aff', '#ffd23e'], 18, { v: 4, life: 0.6, s: 0.3, r: 0.6 });
   }
   tryOn(id, key) {
     this.hideChest();
@@ -81,8 +81,8 @@ class Game {
 
   // ---------- coffre ----------
   makeChest() {
-    const mat = toon(), T = this.chests = { normal: buildChest(mat), epique: buildChest(mat, '#7a35c8', '#ffd25a'), mythique: buildChest(mat, '#2b1226', '#ff4238') }, c = this.chest = T.normal; for (const k in T) { T[k].root.visible = false; this.scene.add(T[k].root); }
-    const g = coinGeo(); T.normal.coins = T.epique.coins = T.mythique.coins = Array.from({ length: 16 }, () => { const m = new THREE.Mesh(g, mat); m.visible = false; m.userData.v = new THREE.Vector3(); this.scene.add(m); return m; });
+    const mat = toon(), T = this.chests = { normal: buildChest(mat), epique: buildChest(mat, '#7a35c8', '#ffd25a'), mythique: buildChest(mat, '#2b1226', '#ff4238'), supreme: buildChest(mat, '#2a6cf0', '#fff0a0') }, c = this.chest = T.normal; for (const k in T) { T[k].root.visible = false; this.scene.add(T[k].root); }
+    const g = coinGeo(); T.normal.coins = T.epique.coins = T.mythique.coins = T.supreme.coins = Array.from({ length: 16 }, () => { const m = new THREE.Mesh(g, mat); m.visible = false; m.userData.v = new THREE.Vector3(); this.scene.add(m); return m; });
   }
   // r : contenu déjà tiré, pour un coffre acheté en boutique
   toChest(all, r = all ? openAll() : openChest()) {
@@ -212,7 +212,7 @@ class Game {
   step(dt) {
     if (this.cine) {
       const c = this.cine, f = c.f; c.t += dt; f.st += dt; f.t += dt; f.animate(dt); const p = f.center(); this.fx.gather(p, c.u.color, 4, 2.6); this.fx.aura(f.pos, c.u.color, f.def.h * 1.3, f.r * 1.5, 3, 0.7);
-      if (c.t >= c.dur) { this.cine = null; f.setState('free'); f.inv = 0.6; this.fx.explosion(p, c.u.color, 2, true); const ef = SUPERS[c.sx ? 'supreme' : SKINS[f.skin]?.sup || f.id](this, f); ef.owner = f; this.effects.push(ef); this.camSnap = true; } return;
+      if (c.t >= c.dur) { this.cine = null; f.setState('free'); f.inv = 0.6; this.fx.explosion(p, c.u.color, 2, true); const ef = SUPERS[c.sx ? c.sx.k || 'supreme' : SKINS[f.skin]?.sup || f.id](this, f); ef.owner = f; this.effects.push(ef); this.camSnap = true; } return;
     }
     this.fightTime += this.phase === 'fight' ? dt : 0;
     if (this.phase === 'fight') {

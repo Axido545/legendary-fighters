@@ -199,7 +199,7 @@ kbd{display:inline-grid;place-items:center;min-width:32px;height:32px;padding:0 
 /* Chromium croit le contenu défilant opaque au-delà du panneau et n'affiche plus le jeu derrière : une transparence invisible l'évite */
 .sheet{opacity:.999}
 /* coffres spéciaux */
-#shelf.boxes{grid-template-columns:repeat(6,1fr)}#shelf.boxes .ware{grid-column:span 2}#shelf.boxes .ware[data-box]{grid-column:span 3}.inbox{grid-column:1/-1;margin:8px 0 0;font:400 19px/1.15 Lilita;color:#7a1f1a}.ware .cof{display:block;width:62%;margin:14px auto 12px}.ware[data-box=epique]{background:#c9a6f2}.ware[data-box=mythique]{background:#ffb3a6}.ware[data-box] em{background:var(--ink)}
+#shelf.boxes{grid-template-columns:repeat(6,1fr)}#shelf.boxes .ware{grid-column:span 2}.inbox{grid-column:1/-1;margin:8px 0 0;font:400 19px/1.15 Lilita;color:#7a1f1a}.ware .cof{display:block;width:62%;margin:14px auto 12px}.ware[data-box=epique]{background:#c9a6f2}.ware[data-box=mythique]{background:#ffb3a6}.ware[data-box] em{background:var(--ink)}
 .chance{display:inline-block;margin:3px 5px 2px 0;padding:3px 9px 4px;font:400 15px/1.1 Lilita;color:#fff;background:var(--r);border-radius:9px}
 #loot h2.lg{font-size:clamp(36px,min(6.4vw,13vh),82px)}
 @media(max-height:480px){.ware .cof{width:40%;margin:8px auto 6px}.chance{font-size:13px;padding:2px 7px 3px}}
@@ -212,3 +212,4 @@ kbd{display:inline-grid;place-items:center;min-width:32px;height:32px;padding:0 
 @media(max-width:1000px){#acts [data-act=supreme]{width:100px}}
 .touch #acts [data-act=supreme]{width:68px;order:-1;grid-column:1}
 @media(max-aspect-ratio:1/1){.touch #acts [data-act=supreme]{order:0;grid-column:1/-1;width:100%;height:54px;border-radius:27px}}
+.ware[data-box=supreme]{background:linear-gradient(160deg,#fff3b0,#9cc6ff)}.ware[data-box] .cof{width:min(52%,120px)}
