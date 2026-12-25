@@ -4,7 +4,7 @@ import { ROSTER, byId, DIFF } from './roster.js';
 import { sfx, toggleMute, isMuted, isMusicOn, setMusicOn } from './audio.js';
 import { clamp } from './util.js';
 import { gfx, setPref } from './gfx.js';
-import { bag, LOOT, priceOf, buySkin, wearSkin, skinOf, owns, useCode, PASS, PLUS_PRICE, reward, canClaim, waiting, claim, claimAll, buyPlus, seasonOver, newSeason, chestCount, CUP_STEP, CUP_CHESTS } from './loot.js';
+import { bag, LOOT, priceOf, buySkin, wearSkin, skinOf, owns, useCode, PASSES, prog, reward, canClaim, waiting, claim, claimAll, buyPlus, seasonOver, newSeason, chestCount, CUP_STEP, CUP_CHESTS } from './loot.js';
 import { SKINS, SHOP, PASS_SKINS, RARITY } from './skins.js';
 import { MAP_NAMES } from './maps.js';
 
@@ -18,9 +18,10 @@ const el = (cls, html = '', tag = 'div') => { const e = document.createElement(t
 const v = new THREE.Vector3();
 const STAT = ['Vie', 'Vitesse', 'Puissance'];
 
+const cupN = () => bag.inf ? '<span class="inf" role="img" aria-label="infini">∞</span>' : short(bag.cups);
 export class UI {
   constructor(G) {
-    this.G = G; this.cards = new Map(); this.heads = new Map(); this.floats = []; this.fi = 0;
+    this.G = G; this.cards = new Map(); this.heads = new Map(); this.floats = []; this.fi = 0; this.pk = 'g';
     if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
     addEventListener('touchstart', () => document.body.classList.add('touch'), { passive: true, once: true });
     const click = (s, f) => $$(s).forEach(b => b.addEventListener('click', () => { sfx('ui'); f(b); }));
@@ -28,7 +29,7 @@ export class UI {
     click('[data-go=chest]', () => G.toChest()); click('[data-go=chests]', () => G.toChest(true)); click('[data-go=shop]', () => this.openShop());
     $('#code').addEventListener('submit', e => {
       e.preventDefault(); const i = $('#code-in'), m = $('#code-msg'); if (!i.value.trim()) { i.focus(); return; }
-      const r = useCode(i.value); m.className = r.ok ? 'ok' : 'ko'; m.textContent = r.ok ? 'Code accepté : ' + (r.pass ? 'pass terminé ! Va récupérer tes cadeaux dans le pass.' : r.cups ? `+${fr(r.cups)} trophées et +${fr(r.chests)} coffres !` : r.coins ? `+${r.coins.toLocaleString('fr-FR')} pièces !` : `+${fr(r.chests)} coffres !`) : r.why === 'full' ? 'Ton pass est déjà terminé.' : r.why === 'used' ? 'Tu as déjà utilisé ce code sur cet appareil.' : 'Ce code n’existe pas. Vérifie l’orthographe.';
+      const r = useCode(i.value); m.className = r.ok ? 'ok' : 'ko'; m.textContent = r.ok ? 'Code accepté : ' + (r.pass ? 'pass terminés ! Va récupérer tes cadeaux dans les pass.' : r.inf ? 'trophées infinis !' : r.cups ? `+${fr(r.cups)} trophées et +${fr(r.chests)} coffres !` : r.coins ? `+${r.coins.toLocaleString('fr-FR')} pièces !` : `+${fr(r.chests)} coffres !`) : r.why === 'full' ? 'Tes pass sont déjà terminés.' : r.why === 'used' ? 'Tu as déjà utilisé ce code sur cet appareil.' : 'Ce code n’existe pas. Vérifie l’orthographe.';
       sfx(r.ok ? 'jackpot' : 'ui'); if (r.ok) { i.value = ''; i.blur(); } this.shop();
     });
     click('[data-go=controls]', () => { $('#controls').hidden = false; $('#controls .close').focus(); }); click('#controls .close', () => { $('#controls').hidden = true; });
@@ -44,10 +45,11 @@ export class UI {
     $('#shop-tabs').append(...[['new', 'Skins'], ['or', 'Skins or'], ['pass', 'Pass']].map(([k, n]) => { const b = el('', n, 'button'); b.type = 'button'; b.dataset.k = k; b.onclick = () => { sfx('ui'); this.tab(k); }; return b; }));
     click('#shop-buy', () => this.shopAct());
     $('#odds').textContent = 'Chance de skin or par coffre : ' + Object.entries(LOOT).map(([k, l]) => `${DIFF[k].n} ${Math.round(l.gold * 100)} %`).join(', ') + '.';
-    const T = $('#track'); T.append(...Array.from({ length: PASS }, (_, i) => { const n = i + 1, c = el('tier', '', 'li'); for (const t of ['p', 'f']) { const r = reward(t, n), b = el('gift ' + t + (r.k === 'skin' ? ' skin' : ''), r.k === 'skin' ? `<img alt="" src="${G.look(SKINS[r.id].f, r.id)}"><b>${SKINS[r.id].name}</b>` : `${r.k === 'chests' ? CHEST : r.k === 'cups' ? CUP : '<i class="coin"></i>'}<b>${r.k === 'chests' ? '×' + r.n : fr(r.n)}</b>`, 'button'); b.type = 'button'; b.dataset.t = t; b.dataset.n = n; b.onclick = () => this.take(t, n); c.append(b); if (t === 'p') c.append(el('num', n)); } return c; }));
+    $('#pass-tabs').append(...Object.entries(PASSES).reverse().map(([k, P]) => { const b = el('', `${P.n} <small>${P.len} cases</small><u></u>`, 'button'); b.type = 'button'; b.dataset.k = k; b.onclick = () => { sfx('ui'); this.pk = k; this.pass(true); }; return b; }));
+    const T = $('#track');
     T.addEventListener('wheel', e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { T.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
-    click('#pass-plus', () => { if (buyPlus()) { sfx('jackpot'); this.pass(); this.gain('Pass Soleil débloqué ! Récupère tes cadeaux.'); } });
-    click('#pass-all', () => this.took(claimAll())); click('#pass-new', () => { if (newSeason()) { sfx('gong'); this.pass(true); this.gain(`La saison ${bag.season} commence !`); } });
+    click('#pass-plus', () => { if (buyPlus(this.pk)) { sfx('jackpot'); this.pass(); this.gain(`Pass ${PASSES[this.pk].n} débloqué ! Récupère tes cadeaux.`); } });
+    click('#pass-all', () => this.took(claimAll(this.pk))); click('#pass-new', () => { if (newSeason(this.pk)) { sfx('gong'); this.pass(true); this.gain(`La saison ${prog(this.pk).season} commence !`); } });
     // actions en combat
     $$('#acts button').forEach(b => { b.tabIndex = -1; b.addEventListener('pointerdown', e => { e.preventDefault(); b.classList.add('down'); const a = b.dataset.act; if (a === 'swap') G.swap(); else G.act(a); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, () => b.classList.remove('down')); b.addEventListener('contextmenu', e => e.preventDefault()); });
     this.stick();
@@ -59,23 +61,32 @@ export class UI {
 
   // ---------- pièces, coffres et skins ----------
   bank() {
-    const n = chestCount(); $$('.cups').forEach(e => { e.innerHTML = `${CUP}${short(bag.cups)}<small>trophées</small>`; }); $$('.purse').forEach(e => { e.innerHTML = `<i class="coin"></i>${bag.coins.toLocaleString('fr-FR', bag.coins > 99999 && e.closest('.bank') ? { notation: 'compact' } : {})}<small>pièces</small>`; });
+    const n = chestCount(); $$('.cups').forEach(e => { e.innerHTML = `${CUP}${cupN()}<small>trophées</small>`; }); $$('.purse').forEach(e => { e.innerHTML = `<i class="coin"></i>${bag.coins.toLocaleString('fr-FR', bag.coins > 99999 && e.closest('.bank') ? { notation: 'compact' } : {})}<small>pièces</small>`; });
     $$('.wait').forEach(b => { b.hidden = !n; b.textContent = n > 1 ? `OUVRIR ${boxes(n)}` : 'OUVRIR 1 COFFRE'; });
-    const w = waiting(); $('#dot').hidden = !w; $('#dot').textContent = w;
+    const w = waiting('s') + waiting('g'); $('#dot').hidden = !w; $('#dot').textContent = w;
+  }
+  // cases du pass choisi, refaites seulement quand on change de pass
+  lane(k) {
+    if (this.laneOf === k) return; this.laneOf = k;
+    $('#pass-skins').replaceChildren(...PASS_SKINS.filter(s => s.in === k).map(s => { const b = el('pskin', `<img alt="" src="${this.G.look(s.f, s.id)}"><b>${s.pass}</b>`, 'button'); b.type = 'button'; b.dataset.key = s.id; b.title = s.name; b.setAttribute('aria-label', `${s.name}, case ${s.pass}`); b.onclick = () => { sfx('ui'); this.goCase(s.pass); }; return b; }));
+    $('#track').replaceChildren(...Array.from({ length: PASSES[k].len }, (_, i) => { const n = i + 1, c = el('tier', '', 'li'); for (const t of ['p', 'f']) { const r = reward(k, t, n), b = el('gift ' + t + (r.k === 'skin' ? ' skin' : ''), r.k === 'skin' ? `<img alt="" src="${this.G.look(SKINS[r.id].f, r.id)}"><b>${SKINS[r.id].name}</b>` : `${r.k === 'chests' ? CHEST : r.k === 'cups' ? CUP : '<i class="coin"></i>'}<b>${r.k === 'chests' ? '×' + r.n : fr(r.n)}</b>`, 'button'); b.type = 'button'; b.dataset.t = t; b.dataset.n = n; b.onclick = () => this.take(t, n); c.append(b); if (t === 'p') c.append(el('num', n)); } return c; }));
   }
   pass(jump) {
     if (jump) $('#gain').classList.remove('on');
-    this.bank(); const n = bag.pass, w = waiting(), P = bag.plus; $('#pass-h').textContent = `Pass Soleil, saison ${bag.season}`; $('#pass-n').textContent = n >= PASS ? 'Terminé !' : `Case ${n} / ${PASS}`;
-    const c = bag.cups % CUP_STEP; $('#cup-n').innerHTML = `${CUP}${short(bag.cups)}`; $('#cup-bar i').style.transform = `scaleX(${c / CUP_STEP})`; $('#cup-next').textContent = `Une partie donne 10 trophées. Encore ${fr(CUP_STEP - c)} pour recevoir ${CUP_CHESTS} coffres.`;
-    $('#pass-plus').hidden = P; $('#pass-plus').disabled = bag.coins < PLUS_PRICE; $('#pass-plus').innerHTML = `DÉBLOQUER <i class="coin"></i>${fr(PLUS_PRICE)}`; $('#pass-all').hidden = !w; $('#pass-all').textContent = `TOUT RÉCUPÉRER (${w})`; $('#pass-new').hidden = !seasonOver();
-    $('#pass-say').textContent = seasonOver() ? 'Bravo, pass terminé ! Lance une nouvelle saison pour gagner encore des cadeaux.' : P ? 'Pass Soleil débloqué. Chaque partie terminée, gagnée ou perdue, avance d’une case.' : bag.coins < PLUS_PRICE ? `Chaque partie avance d’une case. Encore ${fr(PLUS_PRICE - bag.coins)} pièces pour débloquer la ligne Soleil.` : 'Chaque partie avance d’une case. Débloque la ligne Soleil avec tes pièces : 3 skins exclusifs.';
-    $('#track').classList.toggle('plus', P);
+    const k = this.pk, D = PASSES[k], o = prog(k), n = o.pass, w = waiting(k), P = o.plus, over = seasonOver(k); this.bank(); this.lane(k);
+    $('#pass').classList.toggle('gal', k === 'g'); $$('#pass-tabs button').forEach(e => { const c = waiting(e.dataset.k), u = e.querySelector('u'); e.setAttribute('aria-pressed', e.dataset.k === k); u.hidden = !c; u.textContent = c; });
+    $('#pass-h').textContent = `Pass ${D.n}, saison ${o.season}`; $('#pass-lane').textContent = D.n.toUpperCase(); $('#pass-n').textContent = n >= D.len ? 'Terminé !' : `Case ${n} / ${D.len}`;
+    const c = bag.cups % CUP_STEP; $('#cup-n').innerHTML = `${CUP}${cupN()}`; $('#cup-bar i').style.transform = `scaleX(${bag.inf ? 1 : c / CUP_STEP})`; $('#cup-next').textContent = bag.inf ? `Trophées infinis ! Chaque partie te donne ${CUP_CHESTS} coffres.` : `Une partie donne 10 trophées. Encore ${fr(CUP_STEP - c)} pour recevoir ${CUP_CHESTS} coffres.`;
+    $('#pass-plus').hidden = P; $('#pass-plus').disabled = bag.coins < D.price; $('#pass-plus').innerHTML = `DÉBLOQUER <i class="coin"></i>${fr(D.price)}`; $('#pass-all').hidden = !w; $('#pass-all').textContent = `TOUT RÉCUPÉRER (${w})`; $('#pass-new').hidden = !over;
+    $('#pass-say').textContent = over ? 'Bravo, pass terminé ! Lance une nouvelle saison pour gagner encore des cadeaux.' : P ? `Pass ${D.n} débloqué. Chaque partie terminée, gagnée ou perdue, avance d’une case.` : bag.coins < D.price ? `Chaque partie avance d’une case. Encore ${fr(D.price - bag.coins)} pièces pour débloquer la ligne ${D.n}.` : `Chaque partie avance d’une case. Débloque la ligne ${D.n} avec tes pièces : ${PASS_SKINS.filter(s => s.in === k).length} skins exclusifs.`;
+    $('#track').classList.toggle('plus', P); $$('.pskin').forEach(b => { const s = SKINS[b.dataset.key]; b.classList.toggle('own', owns(s.f, s.id)); });
     $$('.tier').forEach((e, i) => { e.classList.toggle('done', i < n); e.classList.toggle('next', i === n); });
-    $$('.gift').forEach(b => { const t = b.dataset.t, k = +b.dataset.n, r = reward(t, k), can = canClaim(t, k), got = (t === 'f' ? bag.gf : bag.gp).includes(k); b.classList.toggle('can', can); b.classList.toggle('got', got); b.disabled = !can && r.k !== 'skin';
-      b.setAttribute('aria-label', `Case ${k}, ${t === 'f' ? 'gratuit' : 'Soleil'} : ${r.k === 'skin' ? 'skin ' + SKINS[r.id].name : r.k === 'chests' ? pl(r.n, 'coffre') : r.k === 'cups' ? pl(r.n, 'trophée') : pl(r.n, 'pièce')}${got ? ', récupéré' : can ? ', à récupérer' : ''}`); });
-    if (jump) { let k = 1; while (k < PASS && k <= n && !canClaim('f', k) && !canClaim('p', k)) k++; const T = $('#track'), e = T.children[k - 1]; T.scrollLeft = e.offsetLeft - T.clientWidth / 2 + e.offsetWidth / 2; }
+    $$('.gift').forEach(b => { const t = b.dataset.t, i = +b.dataset.n, r = reward(k, t, i), can = canClaim(k, t, i), got = (t === 'f' ? o.gf : o.gp).includes(i); b.classList.toggle('can', can); b.classList.toggle('got', got); b.disabled = !can && r.k !== 'skin';
+      b.setAttribute('aria-label', `Case ${i}, ${t === 'f' ? 'gratuit' : D.n} : ${r.k === 'skin' ? 'skin ' + SKINS[r.id].name : r.k === 'chests' ? pl(r.n, 'coffre') : r.k === 'cups' ? pl(r.n, 'trophée') : pl(r.n, 'pièce')}${got ? ', récupéré' : can ? ', à récupérer' : ''}`); });
+    if (jump) { let i = 1; while (i < D.len && i <= n && !canClaim(k, 'f', i) && !canClaim(k, 'p', i)) i++; this.goCase(i); }
   }
-  take(t, n) { if (canClaim(t, n)) this.took(claim(t, n)); else { const r = reward(t, n); if (r.k === 'skin') { sfx('ui'); this.openShop('pass', r.id); } } }
+  goCase(n) { const T = $('#track'), e = T.children[n - 1]; T.scrollLeft = e.offsetLeft - T.clientWidth / 2 + e.offsetWidth / 2; }
+  take(t, n) { const k = this.pk; if (canClaim(k, t, n)) this.took(claim(k, t, n)); else { const r = reward(k, t, n); if (r.k === 'skin') { sfx('ui'); this.openShop('pass', r.id); } } }
   took(g) {
     if (!g) return; if (g.skins.length) { sfx('jackpot'); const L = g.skins.map(i => SKINS[i].name); this.openShop('pass', g.skins.at(-1)); this.say(`Nouveau${L.length > 1 ? 'x skins' : ' skin'} : ${L.join(', ')} !`, 'ok'); return; }
     sfx('coins'); this.pass(); this.gain('+ ' + [g.chests && pl(g.chests, 'coffre'), g.coins && pl(g.coins, 'pièce'), g.cups && pl(g.cups, 'trophée')].filter(Boolean).join(', '));
@@ -94,11 +105,11 @@ export class UI {
   shop() {
     this.bank(); const { f, key } = this.ware, s = SKINS[key], own = owns(f, key), on = skinOf(f) === key, p = priceOf(key), b = $('#shop-buy'), R = RARITY[s?.rar || 'or'];
     $$('#shop-tabs button').forEach(e => e.setAttribute('aria-pressed', e.dataset.k === this.shopTab));
-    $$('.ware').forEach(e => { const F = e.dataset.f, K = e.dataset.key, have = owns(F, K), w = skinOf(F) === K; e.classList.toggle('sel', F === f && K === key); e.classList.toggle('on', w); e.classList.toggle('own', have); e.querySelector('em').innerHTML = w ? 'Porté' : have ? 'À toi' : priceOf(K) ? `<i class="coin"></i>${fr(priceOf(K))}` : `Case ${SKINS[K].pass}`; });
+    $$('.ware').forEach(e => { const F = e.dataset.f, K = e.dataset.key, have = owns(F, K), w = skinOf(F) === K; e.classList.toggle('sel', F === f && K === key); e.classList.toggle('on', w); e.classList.toggle('own', have); e.querySelector('em').innerHTML = w ? 'Porté' : have ? 'À toi' : priceOf(K) ? `<i class="coin"></i>${fr(priceOf(K))}` : `${PASSES[SKINS[K].in].n} ${SKINS[K].pass}`; });
     $('#shop-name').innerHTML = `<b style="--r:${R.c}">${R.n}</b><h3>${s ? s.name : byId[f].name}</h3><small>${s ? `Skin de ${byId[f].name}` : 'Skin or'}</small>`; $('#shop-desc').textContent = s ? s.desc : 'Tout en or massif, de la tête aux pieds.';
     b.disabled = !own && !!p && bag.coins < p; b.className = 'btn sm' + (own ? on ? ' ghost' : ' jade' : ' big'); b.innerHTML = own ? on ? 'RETIRER' : 'METTRE' : p ? `ACHETER <i class="coin"></i>${fr(p)}` : 'VOIR LE PASS'; if (b.disabled) this.say(`Il te manque ${fr(p - bag.coins)} pièces. Joue et ouvre des coffres !`);
   }
-  shopAct() { const { f, key } = this.ware; if (owns(f, key)) { wearSkin(f, key); sfx('swap'); this.say(''); } else if (!priceOf(key)) { this.G.toMenu(); this.show('pass'); this.pass(true); return; } else if (buySkin(f, key)) { sfx('jackpot'); this.G.tryOn(f, key); this.say('Il est à toi, et déjà équipé !', 'ok'); } else return; this.shop(); }
+  shopAct() { const { f, key } = this.ware; if (owns(f, key)) { wearSkin(f, key); sfx('swap'); this.say(''); } else if (!priceOf(key)) { this.pk = SKINS[key].in; this.G.toMenu(); this.show('pass'); this.pass(true); return; } else if (buySkin(f, key)) { sfx('jackpot'); this.G.tryOn(f, key); this.say('Il est à toi, et déjà équipé !', 'ok'); } else return; this.shop(); }
   chest() { this.show('chest'); $('#loot').innerHTML = ''; $('#chest nav').hidden = true; $('#chest').classList.remove('skin'); }
   loot(r) {
     const n = chestCount(), d = r.skin && byId[r.skin]; this.bank();
@@ -144,7 +155,7 @@ export class UI {
   end(win, gift) {
     const G = this.G, s = Math.round(G.fightTime), mvp = [...G.allies(0)].sort((a, b) => b.dealt - a.dealt)[0]; this.show('end'); $('#end').className = 'screen ' + (win ? 'win' : 'lose'); $('#end h2').textContent = win ? 'VICTOIRE' : 'DÉFAITE';
     const nb = chestCount(), solo = G.size === 1; $('#end').classList.toggle('loot', nb > 0); $('#btn-chest').hidden = !nb; $('#btn-chest').textContent = nb > 1 ? `OUVRIR ${boxes(nb)}` : 'OUVRIR LE COFFRE'; $('#btn-again').classList.toggle('big', !nb); $('#btn-team').textContent = solo ? 'CHANGER DE HÉROS' : "CHANGER D'ÉQUIPE";
-    $('#end p').textContent = (win ? 'Victoire : +1 coffre.' : solo ? 'Au tapis ! Tu te relèveras.' : 'Équipe au tapis ! Elle se relèvera.') + (gift?.level ? ` Pass : case ${gift.level} atteinte, cadeau à récupérer !` : '') + (gift ? ` +${gift.cups} trophées.` : '') + (gift?.tier ? ` ${fr(Math.floor(bag.cups / CUP_STEP) * CUP_STEP)} trophées atteints : +${gift.tier} coffres !` : '');
+    $('#end p').textContent = (win ? 'Victoire : +1 coffre.' : solo ? 'Au tapis ! Tu te relèveras.' : 'Équipe au tapis ! Elle se relèvera.') + (gift?.levels.length ? ` Pass ${gift.levels.map(([n, c]) => `${n} case ${c}`).join(', ')} : cadeaux à récupérer !` : '') + (gift ? bag.inf ? ` Trophées infinis : +${gift.tier} coffres !` : ` +${gift.cups} trophées.` : '') + (gift?.tier && !bag.inf ? ` ${fr(Math.floor(bag.cups / CUP_STEP) * CUP_STEP)} trophées atteints : +${gift.tier} coffres !` : '');
     $('#stats').innerHTML = `<div><dt>Durée</dt><dd>${(s / 60) | 0}:${String(s % 60).padStart(2, '0')}</dd></div><div><dt>KO</dt><dd>${G.koCount[0]} – ${G.koCount[1]}</dd></div><div><dt>Meilleur combo</dt><dd>${G.combo.best}</dd></div><div class="mvp"><img alt="" src="${G.face(mvp)}"><span><dt>Plus gros cogneur</dt><dd>${mvp.def.short}</dd><small>${mvp.dealt} dégâts</small></span></div>`;
   }
 

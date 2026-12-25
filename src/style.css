@@ -180,3 +180,17 @@ kbd{display:inline-grid;place-items:center;min-width:32px;height:32px;padding:0 
 @media(max-width:560px){.deal{padding:10px 12px}#shop-name h3{font-size:22px}#shop-desc{font-size:14px}.btn.sm{font-size:17px;padding:9px 14px 12px}#shop-buy.big{font-size:18px}.purse{font-size:19px}}
 @media(prefers-reduced-motion:reduce){.gift.can{animation:none}}
 @media(max-width:560px){.deal{grid-template-columns:1fr}#shop-buy{grid-column:1;grid-row:auto}#pass header .purse small{display:none}}
+/* choix du pass, et couleurs du Pass Galaxie */
+#pass-tabs{width:max-content;max-width:100%;margin:0 0 10px}#pass-tabs button{display:flex;align-items:center;gap:7px;font:400 18px/1 Lilita}#pass-tabs small{font:500 14px/1 Fredoka,sans-serif}#pass-tabs u{padding:3px 7px 4px;font-size:15px;text-decoration:none;color:var(--ink);background:var(--gold);border-radius:10px}#pass-tabs u[hidden]{display:none}
+#pass.gal .lanes{background:#14184f}#pass.gal .tier::before{background:#090b2c}#pass.gal .tier.done::before{background:#7fe9ff}#pass.gal .gift.p:not(.got):not(.skin){background:#d5c4ff}#pass.gal #pass-lane{color:#7fe9ff}#pass.gal #track{scrollbar-color:#7fe9ff transparent}
+@media(max-height:480px){#pass-tabs{margin-bottom:6px}#pass-tabs button{min-height:34px;padding:5px 12px;font-size:16px}}
+/* skins à gagner, visibles d'un coup d'œil */
+#pass-skins{display:flex;gap:8px;margin-top:8px;padding:4px 2px;overflow-x:auto;scrollbar-width:none}.pskin{position:relative;flex:none;width:74px;height:62px;overflow:hidden;border:3px solid var(--ink);border-radius:12px;background:#8a3fd0}.pskin img{width:100%;height:100%;object-fit:cover;object-position:50% 40%}.pskin b{position:absolute;right:0;bottom:0;padding:2px 6px 3px;font:400 14px/1 Lilita;color:var(--gold);background:var(--ink);border-radius:9px 0 0}.pskin.own{background:var(--jade)}.pskin.own b{color:#8affc8}
+.inf{font:700 1.5em/.6 system-ui,sans-serif;vertical-align:-.08em}
+@media(max-height:480px){#pass-skins{margin-top:4px}.pskin{width:60px;height:46px}}
+@media(min-height:481px) and (max-height:760px){#pass .lanes{margin:8px 0}.cuprow{margin-top:8px}}
+#pass footer{position:sticky;bottom:-2px;z-index:3;padding:8px 0 10px;margin-bottom:0;background:#fff3dc}
+#pass footer{bottom:calc(-1*clamp(16px,2.6vw,30px))}
+@media(max-height:480px),(max-width:560px){#pass-say,#pass footer .wait{display:none}#pass-tabs small{white-space:nowrap}#pass footer{flex-wrap:nowrap;margin-top:8px}}
+@media(max-width:560px){#pass-tabs button{padding:9px 10px;gap:5px}#pass-tabs small{font-size:12px}}
+@media(max-height:480px){#pass header h2{visibility:hidden}#pass header{margin-bottom:2px}#pass-tabs{position:absolute;left:18px;top:14px}#pass .lanes{margin:6px 0}#pass #track{padding-block:6px}#pass .side{padding:6px 0}#pass .tier::before{top:81px}#pass footer{bottom:-14px;padding:4px 0 9px;margin-top:0}}
