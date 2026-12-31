@@ -23,17 +23,18 @@ export const CODES = { kahil: { coins: 1000000 }, aylan: { chests: 100 }, maman:
 export const CUPS = 10, CUP_STEP = 1000, CUP_CHESTS = 10;
 // chaque combattant de l'équipe a aussi ses propres trophées ; tous les 100, il gagne un prestige et un Coffre Épique
 export const PRE_STEP = 100;
-// deux pass avancent ensemble d'une case par partie terminée. Voie gratuite (f) ; voie dorée (p), débloquée avec des pièces du jeu.
+// un pass, qui avance d'une case par partie terminée. Voie gratuite (f) ; voie dorée (p), débloquée avec des pièces du jeu.
 export const DOUBLE = 2000;
-export const PASSES = {
-  s: { n: 'Soleil', len: 50, price: 5000, last: 20, big: 1, p: { ten: 10, five: 1000, three: 30, two: 3, one: 250 } },
-  g: { n: 'Galaxie', len: 200, price: 15000, last: 50, big: 5, p: { ten: 20, five: 2000, three: 50, two: 5, one: 500 } },
-};
-const passSkin = { s: {}, g: {} }; for (const s of PASS_SKINS) passSkin[s.in][s.pass] = s.id;
-export function reward(k, t, n) {
-  const P = PASSES[k], q = P.p; if (t === 'f') return { k: 'chests', n: n === P.len ? P.last : n % 10 ? 1 : P.big };
-  return passSkin[k][n] ? { k: 'skin', id: passSkin[k][n] } : n % 10 === 0 ? { k: 'chests', n: q.ten } : n % 5 === 0 ? { k: 'coins', n: q.five } : n % 3 === 0 ? { k: 'cups', n: q.three } : n % 2 === 0 ? { k: 'chests', n: q.two } : { k: 'coins', n: q.one };
-}
+export const PASSES = { d: { n: 'Dragon', len: 100, price: 10000, last: 50, big: 5, p: { ten: 20, five: 2000, three: 50, two: 5, one: 500 } } };
+const passSkin = { d: {} }; for (const s of PASS_SKINS) passSkin[s.in][s.pass] = s.id;
+const gain = (P, id, t, n) => { const q = P.p; if (t === 'f') return { k: 'chests', n: n === P.len ? P.last : n % 10 ? 1 : P.big };
+  return id ? { k: 'skin', id } : n % 10 === 0 ? { k: 'chests', n: q.ten } : n % 5 === 0 ? { k: 'coins', n: q.five } : n % 3 === 0 ? { k: 'cups', n: q.three } : n % 2 === 0 ? { k: 'chests', n: q.two } : { k: 'coins', n: q.one }; };
+export const reward = (k, t, n) => gain(PASSES[k], passSkin[k][n], t, n);
+// anciens pass (Soleil et Galaxie), retirés le 31/12/2026 : ne servent qu'à donner les cadeaux gagnés mais pas encore récupérés
+const OLD = [
+  { len: 50, last: 20, big: 1, p: { ten: 10, five: 1000, three: 30, two: 3, one: 250 }, ids: { 1: 'ninja', 25: 'super', 50: 'soleil' } },
+  { len: 200, last: 50, big: 5, p: { ten: 20, five: 2000, three: 50, two: 5, one: 500 }, ids: { 1: 'robot', 25: 'comete', 50: 'fusee', 75: 'etoile', 100: 'astro', 125: 'martien', 150: 'lune', 175: 'cosmique', 200: 'galaxie' } },
+];
 const KEY = 'lf-bag';
 const int = v => Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0;
 // les coffres sont comptés par difficulté (les anciennes sauvegardes en gardaient la liste)
@@ -47,11 +48,19 @@ function load() {
   if (b.wear) { for (const i in b.wear) if (Object.hasOwn(byId, i) && (b.wear[i] === 'or' ? gold.includes(i) : skins.includes(b.wear[i]) && SKINS[b.wear[i]].f === i)) wear[i] = b.wear[i]; } else for (const i of ids(b.on)) if (gold.includes(i)) wear[i] = 'or';
   // avancement d'un pass ; avant la voie dorée, les coffres gratuits étaient donnés aussitôt
   const prog = (o, len) => { const pass = Math.min(len, int(o.pass)), got = a => [...new Set(a)].filter(n => Number.isInteger(n) && n > 0 && n <= pass); return { pass, plus: o.plus === true, season: int(o.season) || 1, gf: Array.isArray(o.gf) ? got(o.gf) : Array.from({ length: pass }, (_, i) => i + 1), gp: Array.isArray(o.gp) ? got(o.gp) : [] }; };
-  return { coins: int(b.coins), cups: int(b.cups), won: int(b.won), tr: own(b.tr), gold, skins, wear, chests: count(b.chests), ...prog(b, PASSES.s.len), gal: prog(b.gal || {}, PASSES.g.len), box: { epique: int(b.box?.epique), mythique: int(b.box?.mythique) }, inf: b.inf === true, rich: b.rich === true,
-    // les codes qui finissent le pass resservent une fois à l'arrivée du Pass Galaxie
-    codes: Array.isArray(b.codes) ? b.codes.filter(k => Object.hasOwn(CODES, k) && (b.gal || !CODES[k].pass)) : [] };
+  return { coins: int(b.coins), cups: int(b.cups), won: int(b.won), tr: own(b.tr), gold, skins, wear, chests: count(b.chests), pas: { d: prog(b.pas?.d || { gf: [] }, PASSES.d.len) }, old: b.pas ? null : [prog(b, 50), prog(b.gal || {}, 200)], box: { epique: int(b.box?.epique), mythique: int(b.box?.mythique) }, inf: b.inf === true, rich: b.rich === true,
+    // les codes qui finissent le pass resservent une fois à l'arrivée du Pass Dragon
+    codes: Array.isArray(b.codes) ? b.codes.filter(k => Object.hasOwn(CODES, k) && (b.pas || !CODES[k].pass)) : [] };
 }
 export const bag = load();
+if (bag.old) { // première visite sans les anciens pass
+  for (const [i, o] of bag.old.entries()) for (let n = 1; n <= o.pass; n++) for (const t of ['f', 'p']) {
+    if ((t === 'f' ? o.gf : o.gp).includes(n) || (t === 'p' && !o.plus)) continue; const r = gain(OLD[i], OLD[i].ids[n], t, n);
+    if (r.k === 'skin') { if (bag.skins.includes(r.id)) bag.coins += DOUBLE; else bag.skins.push(r.id); } else if (r.k === 'chests') bag.chests.normal += r.n; else if (r.k === 'coins') bag.coins += r.n; else addCups(r.n);
+  }
+  bag.pas.d.plus = bag.old.some((o, i) => o.plus && o.pass < OLD[i].len); // ligne dorée achetée mais pas finie : celle du nouveau pass est offerte
+}
+delete bag.old;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(bag)); } catch { /* idem */ } };
 
 // pièces infinies (code WIN) : tout est achetable et rien n'est retiré
@@ -71,7 +80,7 @@ export const cupsOf = f => bag.tr[f] || 0;
 export const prestige = f => Math.floor(cupsOf(f) / PRE_STEP);
 
 // ---------- pass ----------
-export const prog = k => k === 'g' ? bag.gal : bag;
+export const prog = k => bag.pas[k];
 export const canClaim = (k, t, n) => { const o = prog(k); return n <= o.pass && !(t === 'f' ? o.gf : o.gp).includes(n) && (t === 'f' || o.plus); };
 export const waiting = k => { const o = prog(k); return o.pass - o.gf.length + (o.plus ? o.pass - o.gp.length : 0); };
 // récupère une case ; out additionne les gains
@@ -129,6 +138,6 @@ export function openAll() {
 export function useCode(text) {
   const k = text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^[.\s]+|[.\s]+$/g, '').replace(/^pieces$/, 'piece'); if (!Object.hasOwn(CODES, k)) return { ok: false, why: 'unknown' }; if (CODES[k].zero) { const zero = bag.inf || bag.cups > 0; bag.inf = !zero; bag.cups = 0; save(); return { ok: true, zero, inf: !zero }; } // resservable : remet les trophées à zéro, ou les rend infinis si on est déjà à zéro
   if (bag.codes.includes(k)) return { ok: false, why: 'used' };
-  if (CODES[k].tr) { for (const f of CODES[k].who) bag.tr[f] = cupsOf(f) + CODES[k].tr; bag.codes.push(k); save(); return { ok: true, tr: CODES[k].tr, who: CODES[k].who }; }
+  if (CODES[k].tr) { const up = CODES[k].who.map(f => { const from = prestige(f); bag.tr[f] = cupsOf(f) + CODES[k].tr; return { id: f, from, to: prestige(f) }; }); bag.codes.push(k); save(); return { ok: true, tr: CODES[k].tr, who: CODES[k].who, up }; }
   const { coins = 0, cups = 0, pass = false, rich = false } = CODES[k]; let { chests = 0 } = CODES[k]; if (pass && Object.keys(PASSES).every(p => prog(p).pass >= PASSES[p].len)) return { ok: false, why: 'full' }; bag.codes.push(k); bag.coins += coins; bag.chests.normal += chests; if (cups) chests += addCups(cups); if (pass) for (const p in PASSES) prog(p).pass = PASSES[p].len; if (rich) bag.rich = true; save(); return { ok: true, rich, coins, cups, chests, pass };
 }

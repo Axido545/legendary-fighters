@@ -28,7 +28,7 @@ const safe = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const list = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' et ' + a.at(-1) : a[0];
 export class UI {
   constructor(G) {
-    this.G = G; this.cards = new Map(); this.heads = new Map(); this.floats = []; this.fi = 0; this.pk = 'g';
+    this.G = G; this.cards = new Map(); this.heads = new Map(); this.floats = []; this.fi = 0; this.pk = 'd';
     if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
     addEventListener('touchstart', () => document.body.classList.add('touch'), { passive: true, once: true });
     const click = (s, f) => $$(s).forEach(b => b.addEventListener('click', () => { sfx('ui'); f(b); }));
@@ -36,8 +36,8 @@ export class UI {
     click('[data-go=chest]', () => G.toChest()); click('[data-go=chests]', () => G.toChest(true)); click('[data-go=shop]', () => this.openShop(G.phase === 'chest' && G.reward.tier ? 'box' : 'new', G.reward?.tier));
     $('#code').addEventListener('submit', e => {
       e.preventDefault(); const i = $('#code-in'), m = $('#code-msg'); if (!i.value.trim()) { i.focus(); return; }
-      const r = useCode(i.value); m.className = r.ok ? 'ok' : 'ko'; m.textContent = r.ok ? 'Code accepté : ' + (r.pass ? 'pass terminés ! Va récupérer tes cadeaux dans les pass.' : r.rich ? 'pièces infinies ! Tu peux tout acheter.' : r.tr ? `+${fr(r.tr)} trophées pour ${list(r.who.map(i => byId[i].short))} !` : r.zero ? 'tu repars à 0 trophée ! Tes prestiges restent.' : r.inf ? 'trophées infinis ! Remets le code pour revenir à 0.' : r.cups ? `+${fr(r.cups)} trophées et +${fr(r.chests)} coffres !` : r.coins ? `+${r.coins.toLocaleString('fr-FR')} pièces !` : `+${fr(r.chests)} coffres !`) : r.why === 'full' ? 'Tes pass sont déjà terminés.' : r.why === 'used' ? 'Tu as déjà utilisé ce code sur cet appareil.' : 'Ce code n’existe pas. Vérifie l’orthographe.';
-      sfx(r.ok ? 'jackpot' : 'ui'); if (r.ok) { i.value = ''; i.blur(); } this.shop();
+      const r = useCode(i.value); m.className = r.ok ? 'ok' : 'ko'; m.textContent = r.ok ? 'Code accepté : ' + (r.pass ? 'pass terminé ! Va récupérer tes cadeaux dans le Pass Dragon.' : r.rich ? 'pièces infinies ! Tu peux tout acheter.' : r.tr ? `+${fr(r.tr)} trophées pour ${list(r.who.map(i => byId[i].short))} !` : r.zero ? 'tu repars à 0 trophée ! Tes prestiges restent.' : r.inf ? 'trophées infinis ! Remets le code pour revenir à 0.' : r.cups ? `+${fr(r.cups)} trophées et +${fr(r.chests)} coffres !` : r.coins ? `+${r.coins.toLocaleString('fr-FR')} pièces !` : `+${fr(r.chests)} coffres !`) : r.why === 'full' ? 'Tes pass sont déjà terminés.' : r.why === 'used' ? 'Tu as déjà utilisé ce code sur cet appareil.' : 'Ce code n’existe pas. Vérifie l’orthographe.';
+      sfx(r.ok ? 'jackpot' : 'ui'); if (r.ok) { i.value = ''; i.blur(); } this.shop(); if (r.up) this.prest(r.up);
     });
     click('[data-go=controls]', () => { $('#controls').hidden = false; $('#controls .close').focus(); }); click('#controls .close', () => { $('#controls').hidden = true; });
     click('[data-go=resume]', () => G.pause(false)); click('#btn-pause', () => G.pause(true)); click('#btn-cam', () => G.toggleCam());
@@ -57,9 +57,9 @@ export class UI {
     });
     click('#rank-new', () => { this.rankForm($('#rank-form').hidden); if (!$('#rank-form').hidden) $('#rank-in').focus(); });
     click('#rank-out', async b => { if (b.textContent !== 'Sûr ? Touche encore') { b.textContent = 'Sûr ? Touche encore'; return; } const d = await leave(); if (d.ok) this.rank('all'); else { b.textContent = 'Me retirer'; $('#rank-say').textContent = 'Impossible de te retirer pour l’instant. Réessaie plus tard.'; } });
+    $('#up').addEventListener('click', () => this.prestTap());
     click('#shop-buy', () => this.shopAct());
     $('#odds').textContent = 'Chance de skin or par coffre : ' + Object.entries(LOOT).map(([k, l]) => `${DIFF[k].n} ${Math.round(l.gold * 100)} %`).join(', ') + '.';
-    $('#pass-tabs').append(...Object.entries(PASSES).reverse().map(([k, P]) => { const b = el('', `${P.n} <small>${P.len} cases</small><u></u>`, 'button'); b.type = 'button'; b.dataset.k = k; b.onclick = () => { sfx('ui'); this.pk = k; this.pass(true); }; return b; }));
     const T = $('#track');
     T.addEventListener('wheel', e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { T.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
     click('#pass-plus', () => { if (buyPlus(this.pk)) { sfx('jackpot'); this.pass(); this.gain(`Pass ${PASSES[this.pk].n} débloqué ! Récupère tes cadeaux.`); } });
@@ -71,13 +71,13 @@ export class UI {
     this.arrow = el('arrow'); $('#world').append(this.arrow);
   }
   mute() { $$('.mute').forEach(b => { b.classList.toggle('off', isMuted()); b.setAttribute('aria-label', isMuted() ? 'Activer le son' : 'Couper le son'); b.title = isMuted() ? 'Activer le son' : 'Couper le son'; }); }
-  show(id) { for (const s of ['menu', 'team', 'pause', 'end', 'hud', 'controls', 'chest', 'shop', 'pass', 'rank']) $('#' + s).hidden = s !== id; this.bank(); document.activeElement?.blur?.(); }
+  show(id) { for (const s of ['menu', 'team', 'pause', 'end', 'hud', 'controls', 'chest', 'shop', 'pass', 'rank']) $('#' + s).hidden = s !== id; this.prestEnd(); this.bank(); document.activeElement?.blur?.(); }
 
   // ---------- pièces, coffres et skins ----------
   bank() {
     const n = chestCount(); $$('.cups').forEach(e => { e.innerHTML = `${CUP}${cupN()}<small>trophées</small>`; }); $$('.purse').forEach(e => { e.innerHTML = `<i class="coin"></i>${bag.rich ? INF : bag.coins.toLocaleString('fr-FR', bag.coins > 99999 && e.closest('.bank') ? { notation: 'compact' } : {})}<small>pièces</small>`; });
     $$('.wait').forEach(b => { b.hidden = !n; b.textContent = n > 1 ? `OUVRIR ${boxes(n)}` : 'OUVRIR 1 COFFRE'; });
-    const w = waiting('s') + waiting('g'); $('#dot').hidden = !w; $('#dot').textContent = w;
+    const w = waiting('d'); $('#dot').hidden = !w; $('#dot').textContent = w;
   }
   // classement en ligne des vrais joueurs, ou celui de tes combattants
   row(n, id, name, mid, cups, cls = '') { return el('rk' + (n < 4 ? ' top t' + n : '') + cls, `<b>${n}</b><img alt="" src="${this.G.look(byId[id] ? id : 'maitre', cls ? undefined : null)}"><span>${name}${mid}</span><em>${CUP}${cups}</em>`, 'li'); }
@@ -106,7 +106,6 @@ export class UI {
   pass(jump) {
     if (jump) $('#gain').classList.remove('on');
     const k = this.pk, D = PASSES[k], o = prog(k), n = o.pass, w = waiting(k), P = o.plus, over = seasonOver(k); this.bank(); this.lane(k);
-    $('#pass').classList.toggle('gal', k === 'g'); $$('#pass-tabs button').forEach(e => { const c = waiting(e.dataset.k), u = e.querySelector('u'); e.setAttribute('aria-pressed', e.dataset.k === k); u.hidden = !c; u.textContent = c; });
     $('#pass-h').textContent = `Pass ${D.n}, saison ${o.season}`; $('#pass-lane').textContent = D.n.toUpperCase(); $('#pass-n').textContent = n >= D.len ? 'Terminé !' : `Case ${n} / ${D.len}`;
     const c = bag.cups % CUP_STEP; $('#cup-n').innerHTML = `${CUP}${cupN()}`; $('#cup-bar i').style.transform = `scaleX(${bag.inf ? 1 : c / CUP_STEP})`; $('#cup-next').textContent = bag.inf ? `Trophées infinis ! Chaque partie te donne ${CUP_CHESTS} coffres.` : `Une partie donne 10 trophées. Encore ${fr(CUP_STEP - c)} pour recevoir ${CUP_CHESTS} coffres.`;
     $('#pass-plus').hidden = P; $('#pass-plus').disabled = !canPay(D.price); $('#pass-plus').innerHTML = `DÉBLOQUER <i class="coin"></i>${fr(D.price)}`; $('#pass-all').hidden = !w; $('#pass-all').textContent = `TOUT RÉCUPÉRER (${w})`; $('#pass-new').hidden = !over;
@@ -202,12 +201,26 @@ export class UI {
   deny(a) { const b = $(`#acts [data-act=${a}]`); b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); }
   float(f, t, cls) { const o = this.floats[this.fi]; this.fi = (this.fi + 1) % this.floats.length; o.t = 0; o.x = f.pos.x + (Math.random() - 0.5) * 0.9; o.y = f.pos.y + f.def.h * 0.85 * f.sMul; o.z = f.pos.z; o.e.textContent = t; o.e.className = 'float ' + cls; }
   pause(on) { $('#pause').hidden = !on; if (!on) { $('#controls').hidden = true; document.activeElement?.blur?.(); } }
+  // montée de prestige, un combattant après l'autre : la barre se remplit, le blason tremble puis éclate et le nouveau apparaît
+  prest(list, chest) {
+    const E = $('#up'); this.upList = [...list]; this.upN = list.length; this.upBox = chest; this.upOn = document.querySelector('.screen:not([hidden]):not(#up)'); if (this.upOn) this.upOn.inert = true; E.hidden = false; this.prestNext();
+  }
+  prestNext() {
+    const u = this.upList.shift(); if (!u) { this.prestEnd(); return; } const E = $('#up'), d = byId[u.id], c = u.to < 3 ? '#e59a5c' : u.to < 5 ? '#d3deea' : u.to < 10 ? '#ffc93c' : '#c79bff';
+    E.style.setProperty('--c', d.color); E.style.setProperty('--p', c); E.classList.remove('go', 'boom'); $('#up img').src = this.G.look(u.id); $('#up .old').innerHTML = PRE(u.from) || '<svg class="pre" viewBox="0 0 30 34" aria-hidden="true"><path d="M15 2l12 5v11c0 7-5 11-12 14C8 29 3 25 3 18V7z" fill="#6b5a68" stroke="#2a1218" stroke-width="3" stroke-linejoin="round"/></svg>'; $('#up .new').innerHTML = PRE(u.to);
+    $('#up h2').textContent = `PRESTIGE ${fr(u.to)}`; $('#up p').textContent = d.name + (this.upBox ? ' gagne un Coffre Épique !' : ` a ${fr(cupsOf(u.id))} trophées !`); $('#up-ok').textContent = this.upList.length ? 'SUIVANT' : 'CONTINUER';
+    $('#up .bits').replaceChildren(...Array.from({ length: 34 }, (_, i) => { const b = document.createElement('i'), a = i / 34 * 6.283 + Math.random() * 0.3, r = 26 + Math.random() * 34; b.style.cssText = `--x:${(Math.cos(a) * r).toFixed(1)}vmax;--y:${(Math.sin(a) * r).toFixed(1)}vmax;--r:${(Math.random() * 900 - 450) | 0}deg;--s:${(10 + Math.random() * 14) | 0}px;background:${[c, d.color, '#fff', '#ffe14a'][i % 4]};border-radius:${i % 3 ? 3 : 50}${i % 3 ? 'px' : '%'}`; return b; }));
+    void E.offsetWidth; E.classList.add('go'); clearTimeout(this.upT); const calm = matchMedia('(prefers-reduced-motion:reduce)').matches; if (!calm) sfx('charge'); this.upT = setTimeout(() => this.prestBoom(), calm ? 60 : 1500);
+  }
+  prestBoom() { clearTimeout(this.upT); this.upT = 0; $('#up').classList.add('boom'); sfx('prestige'); $('#up-ok').focus({ preventScroll: true }); }
+  prestTap() { if (this.upT) this.prestBoom(); else { sfx('ui'); this.prestNext(); } }
+  prestEnd() { clearTimeout(this.upT); this.upT = 0; $('#up').hidden = true; if (this.upOn) this.upOn.inert = false; this.upOn = null; }
   end(win, gift) {
     const G = this.G, s = Math.round(G.fightTime), mvp = [...G.allies(0)].sort((a, b) => b.dealt - a.dealt)[0]; this.show('end'); $('#end').className = 'screen ' + (win ? 'win' : 'lose'); $('#end h2').textContent = win ? 'VICTOIRE' : 'DÉFAITE';
     const nb = chestCount(), solo = G.size === 1; $('#end').classList.toggle('loot', nb > 0); $('#btn-chest').hidden = !nb; $('#btn-chest').textContent = nb > 1 ? `OUVRIR ${boxes(nb)}` : 'OUVRIR LE COFFRE'; $('#btn-again').classList.toggle('big', !nb); $('#btn-team').textContent = solo ? 'CHANGER DE HÉROS' : "CHANGER D'ÉQUIPE";
     $('#end p').textContent = (win ? 'Victoire : +1 coffre.' + (gift?.box ? ` Bonus : ${BOXES[gift.box].n} !` : '') : solo ? 'Au tapis ! Tu te relèveras.' : 'Équipe au tapis ! Elle se relèvera.') + (gift?.levels.length ? ` Pass ${gift.levels.map(([n, c]) => `${n} case ${c}`).join(', ')} : cadeaux à récupérer !` : '') + (gift ? bag.inf ? ` Trophées infinis : +${gift.tier} coffres !` : ` +${gift.cups} trophées.` : '') + (gift?.tier && !bag.inf ? ` ${fr(Math.floor(bag.cups / CUP_STEP) * CUP_STEP)} trophées atteints : +${gift.tier} coffres !` : '');
     const up = gift?.up || [], E = $('#end-up'), was = lastRank(), say = t => { E.textContent = t; E.hidden = !t; $('#end').classList.toggle('up', !!t); };
-    const won = up.length ? `Prestige gagné pour ${list(up.map(i => byId[i].short))} : +${up.length} Coffre${up.length > 1 ? 's' : ''} Épique${up.length > 1 ? 's' : ''} !` : ''; say(won);
+    const won = up.length ? `Prestige gagné pour ${list(up.map(i => byId[i].short))} : +${up.length} Coffre${up.length > 1 ? 's' : ''} Épique${up.length > 1 ? 's' : ''} !` : ''; say(won); if (up.length) this.prest(up.map(id => ({ id, from: prestige(id) - 1, to: prestige(id) })), true);
     if (gift && pseudo()) send(G.teamIds[0]).then(d => { if (d.ok && G.phase === 'end' && d.rang < was) say(`${won} Tu es maintenant ${nth(d.rang)} du classement !`.trim()); });
     $('#stats').innerHTML = `<div><dt>Durée</dt><dd>${(s / 60) | 0}:${String(s % 60).padStart(2, '0')}</dd></div><div><dt>KO</dt><dd>${G.koCount[0]} – ${G.koCount[1]}</dd></div><div><dt>Meilleur combo</dt><dd>${G.combo.best}</dd></div><div class="mvp"><img alt="" src="${G.face(mvp)}"><span><dt>Plus gros cogneur</dt><dd>${mvp.def.short}</dd><small>${mvp.dealt} dégâts</small></span></div>`;
   }

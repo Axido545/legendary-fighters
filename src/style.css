@@ -161,7 +161,7 @@ kbd{display:inline-grid;place-items:center;min-width:32px;height:32px;padding:0 
 #shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px;padding:4px}
 .ware{position:relative;border:4px solid var(--ink);border-radius:18px;overflow:hidden;padding:0;background:var(--ink);color:#fff;display:flex;flex-direction:column;transition:transform .15s}.ware img{display:block;width:100%;aspect-ratio:1.1;object-fit:cover;object-position:50% 35%}
 .ware span{flex:1;display:grid;place-items:center;padding:4px 4px 5px;font:400 14px/1.1 Lilita;background:var(--r)}.ware em{padding:5px 2px 7px;font:400 17px/1.1 Lilita;color:var(--gold)}.ware.own em{color:#fff}.ware.on em{background:#177565}.ware.sel{box-shadow:0 0 0 4px var(--gold);transform:translateY(-3px)}
-/* pass : deux lignes de cadeaux qui défilent, la ligne Soleil et la gratuite */
+/* pass : deux lignes de cadeaux qui défilent, la ligne Dragon et la gratuite */
 #menu nav .btn{position:relative}#dot{position:absolute;right:-9px;top:-11px;min-width:28px;padding:4px 7px 5px;font:400 17px/1 Lilita;color:var(--ink);background:var(--gold);border:3px solid var(--ink);border-radius:14px;text-shadow:none}
 .lanes{position:relative;display:grid;grid-template-columns:auto 1fr;margin:14px 0;border:4px solid var(--ink);border-radius:18px;overflow:hidden;background:#3b1a5e}
 .side{display:grid;grid-template-rows:1fr 34px 1fr;padding:12px 0;background:var(--ink)}.side b{writing-mode:vertical-rl;transform:rotate(180deg);place-self:center;padding:0 7px;font:400 17px/1 Lilita;color:var(--gold)}.side b+b{grid-row:3;color:#fff}
@@ -180,10 +180,8 @@ kbd{display:inline-grid;place-items:center;min-width:32px;height:32px;padding:0 
 @media(max-width:560px){.deal{padding:10px 12px}#shop-name h3{font-size:22px}#shop-desc{font-size:14px}.btn.sm{font-size:17px;padding:9px 14px 12px}#shop-buy.big{font-size:18px}.purse{font-size:19px}}
 @media(prefers-reduced-motion:reduce){.gift.can{animation:none}}
 @media(max-width:560px){.deal{grid-template-columns:1fr}#shop-buy{grid-column:1;grid-row:auto}#pass header .purse small{display:none}}
-/* choix du pass, et couleurs du Pass Galaxie */
-#pass-tabs{width:max-content;max-width:100%;margin:0 0 10px}#pass-tabs button{display:flex;align-items:center;gap:7px;font:400 18px/1 Lilita}#pass-tabs small{font:500 14px/1 Fredoka,sans-serif}#pass-tabs u{padding:3px 7px 4px;font-size:15px;text-decoration:none;color:var(--ink);background:var(--gold);border-radius:10px}#pass-tabs u[hidden]{display:none}
-#pass.gal .lanes{background:#14184f}#pass.gal .tier::before{background:#090b2c}#pass.gal .tier.done::before{background:#7fe9ff}#pass.gal .gift.p:not(.got):not(.skin){background:#d5c4ff}#pass.gal #pass-lane{color:#7fe9ff}#pass.gal #track{scrollbar-color:#7fe9ff transparent}
-@media(max-height:480px){#pass-tabs{margin-bottom:6px}#pass-tabs button{min-height:34px;padding:5px 12px;font-size:16px}}
+/* couleurs du Pass Dragon */
+#pass .lanes{background:#0d3a30}#pass .tier::before{background:#06201a}#pass .tier.done::before{background:#ff8a1e}#pass .gift.p:not(.got):not(.skin){background:#ffd9a0}#pass #pass-lane{color:#ffb01e}#pass #track{scrollbar-color:#ffb01e transparent}
 /* skins à gagner, visibles d'un coup d'œil */
 #pass-skins{display:flex;gap:8px;margin-top:8px;padding:4px 2px;overflow-x:auto;scrollbar-width:none}.pskin{position:relative;flex:none;width:74px;height:62px;overflow:hidden;border:3px solid var(--ink);border-radius:12px;background:#8a3fd0}.pskin img{width:100%;height:100%;object-fit:cover;object-position:50% 40%}.pskin b{position:absolute;right:0;bottom:0;padding:2px 6px 3px;font:400 14px/1 Lilita;color:var(--gold);background:var(--ink);border-radius:9px 0 0}.pskin.own{background:var(--jade)}.pskin.own b{color:#8affc8}
 .inf{font:700 1.5em/.6 system-ui,sans-serif;vertical-align:-.08em}
@@ -191,9 +189,8 @@ kbd{display:inline-grid;place-items:center;min-width:32px;height:32px;padding:0 
 @media(min-height:481px) and (max-height:760px){#pass .lanes{margin:8px 0}.cuprow{margin-top:8px}}
 #pass footer{position:sticky;bottom:-2px;z-index:3;padding:8px 0 10px;margin-bottom:0;background:#fff3dc}
 #pass footer{bottom:calc(-1*clamp(16px,2.6vw,30px))}
-@media(max-height:480px),(max-width:560px){#pass-say,#pass footer .wait{display:none}#pass-tabs small{white-space:nowrap}#pass footer{flex-wrap:nowrap;margin-top:8px}}
-@media(max-width:560px){#pass-tabs button{padding:9px 10px;gap:5px}#pass-tabs small{font-size:12px}}
-@media(max-height:480px){#pass header h2{visibility:hidden}#pass header{margin-bottom:2px}#pass-tabs{position:absolute;left:18px;top:14px}#pass .lanes{margin:6px 0}#pass #track{padding-block:6px}#pass .side{padding:6px 0}#pass .tier::before{top:81px}#pass footer{bottom:-14px;padding:4px 0 9px;margin-top:0}}
+@media(max-height:480px),(max-width:560px){#pass-say,#pass footer .wait{display:none}#pass footer{flex-wrap:nowrap;margin-top:8px}}
+@media(max-height:480px){#pass header h2{margin:0}#pass header{margin-bottom:2px}#pass .lanes{margin:6px 0}#pass #track{padding-block:6px}#pass .side{padding:6px 0}#pass .tier::before{top:81px}#pass footer{bottom:-14px;padding:4px 0 9px;margin-top:0}}
 /* rareté Mythique */
 .ware.myth{border-color:#d1122f;background:#5a0716}.ware.myth.sel{border-color:var(--ink)}.ware.myth img{background:#8f0f26}
 /* Chromium croit le contenu défilant opaque au-delà du panneau et n'affiche plus le jeu derrière : une transparence invisible l'évite */
@@ -231,3 +228,16 @@ kbd{display:inline-grid;place-items:center;min-width:32px;height:32px;padding:0 
 #rank-form{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;flex:none;margin-bottom:10px;padding:10px 14px;background:#ffe2a6;border-radius:14px}#rank-form input{flex:1;min-width:130px;height:46px;padding:0 13px;font:400 20px/1 Lilita;color:var(--ink);background:#fff;border:3px solid var(--ink);border-radius:13px;user-select:text;-webkit-user-select:text}#rank-form input:focus-visible{outline:4px solid var(--jade);outline-offset:2px}#rank-form small{width:100%;font-weight:500;font-size:14px;line-height:1.25}#rank-msg{width:100%;font-weight:700;color:#a3211d}#rank-msg:empty{display:none}
 #rank-me{display:flex;gap:20px;flex:none;margin-top:8px}#rank-me button{padding:6px 0;font-weight:600;text-decoration:underline;color:var(--deep)}#rank-me button:focus-visible{outline-color:var(--jade)}
 @media(max-height:480px){#rank .sheet{overflow:auto}#rank-list{min-height:120px;flex:1 0 120px}#rank-form{padding:7px 12px;margin-bottom:6px}#rank-form input{height:38px}#rank-me{position:absolute;right:130px;bottom:24px;margin:0}}
+/* montée de prestige */
+#up{z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(10px,2.4vh,22px);padding:16px;overflow:hidden;text-align:center;background:#1a0b1e;cursor:pointer}#up[hidden]{display:none}#up>*{position:relative}
+#up .rays{position:absolute;left:50%;top:42%;width:220vmax;height:220vmax;margin:-110vmax;opacity:0;background:repeating-conic-gradient(var(--c) 0 10deg,transparent 10deg 20deg);-webkit-mask:radial-gradient(circle,#000 8%,transparent 48%);mask:radial-gradient(circle,#000 8%,transparent 48%)}
+#up .who{width:min(38vh,64vw);aspect-ratio:1}#up img{width:100%;height:100%;object-fit:cover;border:7px solid var(--ink);outline:5px solid var(--c);border-radius:32px;transform:rotate(-3deg)}
+#up .old,#up .new{position:absolute;right:-16%;bottom:-14%;width:52%}#up .pre{display:block;width:100%;height:auto;filter:drop-shadow(0 6px 0 #0006)}#up .new{opacity:0}
+#up .fill{width:min(320px,70vw);height:24px;margin-top:3vh;border:4px solid var(--ink);border-radius:13px;background:#4a3350;overflow:hidden}#up .fill i{display:block;height:100%;background:var(--gold);transform:scaleX(.9);transform-origin:left}
+#up .ttl{margin-top:-44px;opacity:0}#up h2{font-size:clamp(44px,min(11vw,15vh),112px);line-height:1;color:var(--gold);-webkit-text-stroke:clamp(9px,1.4vw,16px) var(--ink);paint-order:stroke fill;white-space:nowrap}#up p{margin-top:8px;font-weight:700;font-size:clamp(17px,2.4vw,24px);color:#fff}
+#up .btn{width:auto;visibility:hidden}#up .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}#up .bits{position:absolute;left:50%;top:42%}#up .bits i{position:absolute;width:var(--s);height:var(--s);opacity:0}
+#up.go .who{animation:upin .45s cubic-bezier(.2,1.5,.4,1)}#up.go .fill i{animation:upfill .75s .35s cubic-bezier(.3,0,.2,1) both}#up.go .old{animation:upshake .55s .95s linear both}
+#up.boom .old,#up.boom .fill{animation:none;opacity:0}#up.boom .rays{opacity:.55;animation:upspin 40s linear infinite}#up.boom .flash{animation:upflash .5s ease-out}#up.boom .new{opacity:1;animation:upnew .6s cubic-bezier(.2,1.5,.4,1)}#up.boom .who{animation:upkick .5s cubic-bezier(.2,1.5,.4,1)}#up.boom .ttl{opacity:1;animation:upttl .45s .12s cubic-bezier(.2,1.5,.4,1) backwards}#up.boom .btn{visibility:visible;animation:pop .25s .5s backwards}#up.boom .bits i{animation:upbit 1.5s cubic-bezier(.1,.7,.3,1) both}
+@keyframes upin{from{transform:translateY(70vh) scale(.6)}}@keyframes upfill{from{transform:scaleX(.9)}to{transform:none}}@keyframes upshake{0%,100%{transform:none}15%,45%,75%{transform:translate(-5px,3px) rotate(-6deg) scale(1.08)}30%,60%,90%{transform:translate(5px,-3px) rotate(6deg) scale(1.16)}}@keyframes upspin{to{transform:rotate(1turn)}}@keyframes upflash{from{opacity:.9}}@keyframes upnew{from{transform:scale(3.2) rotate(-25deg);opacity:0}}@keyframes upkick{from{transform:scale(1.16)}}@keyframes upttl{from{transform:scale(1.7);opacity:0}}@keyframes upbit{0%{opacity:1;transform:none}70%{opacity:1}to{opacity:0;transform:translate(var(--x),var(--y)) rotate(var(--r))}}
+@media(prefers-reduced-motion:reduce){#up *{animation:none!important}}
+@media(max-height:480px){#pass .sheet{padding-top:8px}#pass header :is(#pass-n,.purse){font-size:16px;padding:4px 10px 6px}#pass .tier{grid-template-rows:64px 26px 64px}#pass .tier::before{top:72px}#pass .gift{height:57px}#pass .gift.skin{height:60px}#pass .lanes{margin:4px 0}}
