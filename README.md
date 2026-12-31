@@ -20,7 +20,7 @@ Le code est dans `src/`. Après une modification : `npm install` (la première f
 | `maps.js`, `arena.js` | les six maps (tirées au hasard), dont le temple |
 | `fx.js`, `audio.js`, `music.js` | effets, bruitages, musiques originales |
 | `skins.js` | skins de la boutique et du pass : couleurs, accessoires 3D, prix |
-| `loot.js` | coffres, pièces, achats, trophées, codes et pass de 50 cases (ligne gratuite et ligne Soleil) |
+| `loot.js` | coffres, pièces, achats, trophées, codes et Pass Dragon de 100 cases (ligne gratuite et ligne Dragon) |
 | `rank.js` | classement en ligne des vrais joueurs (il parle à une petite extension WordPress, gardée hors de ce dépôt) |
 | `gfx.js` | mode léger pour les machines sans carte 3D |
 | `main.js`, `ui.js`, `style.css`, `template.html` | match, caméra, contrôles, menus |
