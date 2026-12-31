@@ -21,5 +21,6 @@ Le code est dans `src/`. Après une modification : `npm install` (la première f
 | `fx.js`, `audio.js`, `music.js` | effets, bruitages, musiques originales |
 | `skins.js` | skins de la boutique et du pass : couleurs, accessoires 3D, prix |
 | `loot.js` | coffres, pièces, achats, trophées, codes et pass de 50 cases (ligne gratuite et ligne Soleil) |
+| `rank.js` | classement des joueurs (adversaires inventés) |
 | `gfx.js` | mode léger pour les machines sans carte 3D |
 | `main.js`, `ui.js`, `style.css`, `template.html` | match, caméra, contrôles, menus |
