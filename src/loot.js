@@ -52,6 +52,8 @@ function load() {
     // les codes qui finissent le pass resservent une fois à l'arrivée du Pass Dragon
     codes: Array.isArray(b.codes) ? b.codes.filter(k => Object.hasOwn(CODES, k) && (b.pas || !CODES[k].pass)) : [] };
 }
+// deuxième jeu, « Papi et Sun Roku Infini » (build.mjs) : tout est débloqué, dans une sauvegarde à part
+export const INFINITE = TOUT;
 export const bag = load();
 if (bag.old) { // première visite sans les anciens pass
   for (const [i, o] of bag.old.entries()) for (let n = 1; n <= o.pass; n++) for (const t of ['f', 'p']) {
@@ -63,10 +65,14 @@ if (bag.old) { // première visite sans les anciens pass
 delete bag.old;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(bag)); } catch { /* idem */ } };
 
+if (TOUT) {
+  const all = Array.from({ length: PASSES.d.len }, (_, i) => i + 1); bag.old = null; delete bag.old; bag.inf = bag.rich = true; bag.gold = ROSTER.map(r => r.id); bag.skins = Object.keys(SKINS);
+  Object.assign(bag.pas.d, { pass: PASSES.d.len, plus: true, gf: all, gp: [...all] }); if (chestCount() < 100) { bag.chests.normal += 1000; bag.box.epique += 10; bag.box.mythique += 10; } save();
+}
 // pièces infinies (code WIN) : tout est achetable et rien n'est retiré
 export const canPay = p => bag.rich || bag.coins >= p;
 const pay = p => { if (!bag.rich) bag.coins -= p; };
-export const chestCount = () => bag.chests.facile + bag.chests.normal + bag.chests.difficile + bag.box.epique + bag.box.mythique;
+export function chestCount() { return  bag.chests.facile + bag.chests.normal + bag.chests.difficile + bag.box.epique + bag.box.mythique; }
 // ---------- skins : clé 'or' ou identifiant de skins.js ----------
 export const skinOf = f => bag.wear[f] || null;
 export const owns = (f, key) => key === 'or' ? bag.gold.includes(f) : bag.skins.includes(key);
@@ -76,7 +82,7 @@ export function buySkin(f, key) { const p = priceOf(key); if (!p || owns(f, key)
 export function wearSkin(f, key) { if (!owns(f, key)) return; if (bag.wear[f] === key) delete bag.wear[f]; else bag.wear[f] = key; save(); }
 
 // ---------- trophées et prestiges de chaque combattant ----------
-export const cupsOf = f => bag.tr[f] || 0;
+export const cupsOf = f => TOUT ? 999900 : bag.tr[f] || 0; // jeu infini : prestige maximum pour tous
 export const prestige = f => Math.floor(cupsOf(f) / PRE_STEP);
 
 // ---------- pass ----------
@@ -93,7 +99,7 @@ const none = () => ({ coins: 0, chests: 0, cups: 0, skins: [] });
 export function claim(k, t, n) { if (!canClaim(k, t, n)) return null; const out = none(); take(k, t, n, out); save(); return out; }
 export function claimAll(k) { if (!waiting(k)) return null; const out = none(); for (let n = 1; n <= prog(k).pass; n++) for (const t of ['f', 'p']) if (canClaim(k, t, n)) take(k, t, n, out); save(); return out; }
 export function buyPlus(k) { const o = prog(k), p = PASSES[k].price; if (o.plus || !canPay(p)) return false; pay(p); o.plus = true; save(); return true; }
-export const seasonOver = k => prog(k).pass >= PASSES[k].len && !waiting(k);
+export const seasonOver = k => !TOUT && prog(k).pass >= PASSES[k].len && !waiting(k);
 export function newSeason(k) { if (!seasonOver(k)) return false; const o = prog(k); Object.assign(o, { pass: 0, gf: [], gp: [], plus: false, season: o.season + 1 }); save(); return true; }
 
 // fin de partie : coffre de victoire, puis trophées et case de pass (gagné ou perdu)
@@ -102,7 +108,7 @@ export function finishMatch(win, diff, team = []) {
   if (win) for (const t of ['mythique', 'epique']) if (!g.box && Math.random() < BOXES[t].bonus) { bag.box[t]++; g.box = t; }
   if (bag.inf && !g.tier) { bag.chests.normal += CUP_CHESTS; g.tier = CUP_CHESTS; } // trophées infinis : le palier est atteint à chaque partie
   bag.won += CUPS; // trophées gagnés en jouant : gardés, mais le classement compte tous les trophées
-  for (const f of team) { const a = prestige(f); bag.tr[f] = cupsOf(f) + CUPS; if (prestige(f) > a) { g.up.push(f); bag.box.epique++; } }
+  if (!TOUT) for (const f of team) { const a = prestige(f); bag.tr[f] = cupsOf(f) + CUPS; if (prestige(f) > a) { g.up.push(f); bag.box.epique++; } }
   for (const k in PASSES) if (prog(k).pass < PASSES[k].len) g.levels.push([PASSES[k].n, ++prog(k).pass]);
   save(); return g;
 }
@@ -136,7 +142,7 @@ export function openAll() {
   save(); return out.n ? { ...out, skin: out.skins[0]?.f || null, key: out.skins[0]?.key } : null;
 }
 export function useCode(text) {
-  const k = text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^[.\s]+|[.\s]+$/g, '').replace(/^pieces$/, 'piece'); if (!Object.hasOwn(CODES, k)) return { ok: false, why: 'unknown' }; if (CODES[k].zero) { const zero = bag.inf || bag.cups > 0; bag.inf = !zero; bag.cups = 0; save(); return { ok: true, zero, inf: !zero }; } // resservable : remet les trophées à zéro, ou les rend infinis si on est déjà à zéro
+  const k = text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^[.\s]+|[.\s]+$/g, '').replace(/^pieces$/, 'piece'); if (!Object.hasOwn(CODES, k)) return { ok: false, why: 'unknown' }; if (CODES[k].zero) { const zero = !TOUT && (bag.inf || bag.cups > 0); bag.inf = !zero; bag.cups = 0; save(); return { ok: true, zero, inf: !zero }; } // resservable : remet les trophées à zéro, ou les rend infinis si on est déjà à zéro
   if (bag.codes.includes(k)) return { ok: false, why: 'used' };
   if (CODES[k].tr) { const up = CODES[k].who.map(f => { const from = prestige(f); bag.tr[f] = cupsOf(f) + CODES[k].tr; return { id: f, from, to: prestige(f) }; }); bag.codes.push(k); save(); return { ok: true, tr: CODES[k].tr, who: CODES[k].who, up }; }
   const { coins = 0, cups = 0, pass = false, rich = false } = CODES[k]; let { chests = 0 } = CODES[k]; if (pass && Object.keys(PASSES).every(p => prog(p).pass >= PASSES[p].len)) return { ok: false, why: 'full' }; bag.codes.push(k); bag.coins += coins; bag.chests.normal += chests; if (cups) chests += addCups(cups); if (pass) for (const p in PASSES) prog(p).pass = PASSES[p].len; if (rich) bag.rich = true; save(); return { ok: true, rich, coins, cups, chests, pass };

@@ -1,6 +1,6 @@
 // Les maps : le temple (arena.js) et cinq décors construits ici à partir d'une fiche.
 import * as THREE from 'three';
-import { buildArena, ARENA_R } from './arena.js';
+import { buildArena, ARENA_R, floorCanvas } from './arena.js';
 import { bone, part, finalize, toon, sph, cyl, cone, box, tor, lathe } from './models.js';
 import { rand, TAU, pick } from './util.js';
 import { gfx, cheapToon } from './gfx.js';
@@ -29,17 +29,17 @@ function sky(S) {
         k += aur*mix(vec3(.15,.95,.6),vec3(.45,.35,1.),smoothstep(0.,.3,w))*smoothstep(0.,.02,w)*exp(-max(w,0.)*7.)*(.45+.55*n(vec2(a*26.,t*.2)))*.75;
         k += sunC*pow(max(s,0.),22.)*.18*sunA; k = mix(k, sunC, smoothstep(.9945,.9952,s)*sunA);
         float f = fbm(vec2(a*3.2+t*.012, y*13.)), b = smoothstep(.04,.14,y)*(1.-smoothstep(.36,.62,y));
-        k = mix(k, cl, smoothstep(.50,.56,f)*b*clA);
+        k += sunC*pow(max(s,0.),6.)*.12*sunA; k = mix(k, mix(cl*mix(vec3(.80,.82,.94), vec3(1.), smoothstep(.54,.68,f)), cl, .25), smoothstep(.49,.57,f)*b*clA);
         if (lin > .5) k = pow(max(k,0.), vec3(2.2)); gl_FragColor = vec4(k*dim, 1.);
       }`,
   });
   const m = new THREE.Mesh(new THREE.SphereGeometry(230, 32, 20), mat); m.frustumCulled = false; m.renderOrder = -10; return m;
 }
 function tex(S, paint, rep) {
-  const c = document.createElement('canvas'); c.width = c.height = S; paint(c.getContext('2d'), S);
+  let c; if (S) { c = document.createElement('canvas'); c.width = c.height = S; paint(c.getContext('2d'), S); } else c = floorCanvas(paint);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); } if (gfx.light) t.minFilter = THREE.LinearMipmapNearestFilter; else t.anisotropy = 8; return t;
 }
-const floorTex = paint => tex(1024, (g, S) => { g.translate(S / 2, S / 2); g.lineJoin = g.lineCap = 'round'; paint(g, S / 2); });
+const floorTex = paint => tex(0, (g, F) => { g.lineJoin = g.lineCap = 'round'; paint(g, F); });
 const ring = (g, r, w, col) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.stroke(); };
 const disc = (g, x, y, r, col) => { g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); };
 const star = (g, n, a, b, col, rot = 0) => { g.fillStyle = col; g.beginPath(); for (let i = 0; i < n * 2; i++) { const t = i / n * PI + rot - PI / 2, r = i % 2 ? b : a; g.lineTo(Math.cos(t) * r, Math.sin(t) * r); } g.closePath(); g.fill(); };
@@ -205,7 +205,7 @@ function build(world, T) {
   const D = T.dots, PN = gfx.light ? 40 : 110; A.dots = new THREE.InstancedMesh(new THREE.CircleGeometry(D.s, 6), new THREE.MeshBasicMaterial({ color: D.c, side: THREE.DoubleSide }), PN); A.dots.frustumCulled = false; root.add(A.dots);
   const pt = Array.from({ length: PN }, () => ({ x: rand(-20, 20), y: rand(0, 11), z: rand(-16, 14), p: rand(0, 6), v: rand(0.6, 1.3) }));
   A.bake = renderer => {
-    const rt = new THREE.WebGLCubeRenderTarget(768, { colorSpace: THREE.SRGBColorSpace, generateMipmaps: false }), cam = new THREE.CubeCamera(0.5, 400, rt), sc = new THREE.Scene(); cam.position.set(0, 3.5, 3); sc.fog = A.fog; A.sky.material.uniforms.lin.value = 1; sc.add(A.sky, far, cam); cam.updateMatrixWorld(true); cam.update(renderer, sc); A.bg = rt.texture;
+    const rt = new THREE.WebGLCubeRenderTarget(1024, { colorSpace: THREE.SRGBColorSpace, generateMipmaps: false }), cam = new THREE.CubeCamera(0.5, 400, rt), sc = new THREE.Scene(); cam.position.set(0, 3.5, 3); sc.fog = A.fog; A.sky.material.uniforms.lin.value = 1; sc.add(A.sky, far, cam); cam.updateMatrixWorld(true); cam.update(renderer, sc); A.bg = rt.texture;
     sc.traverse(o => { if (o.isMesh) { o.geometry.dispose(); } });
   };
   const [hs, hg, hi, sc, si, rc] = T.light; A.hemi = new THREE.HemisphereLight(hs, hg, hi); A.sun = new THREE.DirectionalLight(sc, si); A.sun.position.set(-9, 17, 11); A.sun.castShadow = true; A.sun.shadow.mapSize.set(2048, 2048);

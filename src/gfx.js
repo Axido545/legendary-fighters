@@ -13,6 +13,21 @@ export const gfx = { pref, light: pref === 'light' || (pref === 'auto' && (autoL
 export const rememberSlow = () => { if (pref === 'auto') try { localStorage.setItem('lf-gfx-auto', 'light'); } catch { /* idem */ } };
 export function setPref(p) { try { localStorage.setItem('lf-gfx', p); localStorage.removeItem('lf-gfx-auto'); } catch { /* idem */ } location.reload(); }
 
+// matière « cartoon » complète : liseré de lumière venu du ciel et ombres teintées
+export function richToon(m, rim) {
+  m.userData.rim = { value: rim };
+  m.onBeforeCompile = s => {
+    s.uniforms.rimA = m.userData.rim; s.uniforms.gdim = gfx.dim;
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float rimA, gdim;')
+      .replace('#include <opaque_fragment>', `{ vec3 vd = normalize(vViewPosition); float up = dot(normal, normalize((viewMatrix*vec4(.35,.8,-.5,0.)).xyz)), nv = clamp(dot(normal, vd),0.,1.);
+        float e = smoothstep(.52,.74,1.-nv)*smoothstep(-.1,.45,up);
+        outgoingLight += (diffuseColor.rgb*.75+vec3(.16,.13,.1))*e*rimA*gdim;
+        vec3 hd = normalize(vd+normalize((viewMatrix*vec4(-.42,.78,.5,0.)).xyz)); outgoingLight += (diffuseColor.rgb*.5+.12)*smoothstep(.955,.975,dot(normal,hd))*rimA*.3*gdim; }
+        #include <opaque_fragment>`);
+  };
+  return m;
+}
+
 // nos articulations sont rigides : une seule matrice d'os par sommet suffit
 export const oneBone = v => v
   .replace('#include <skinbase_vertex>', '#ifdef USE_SKINNING\nmat4 boneMatX = getBoneMatrix(skinIndex.x);\n#endif')
@@ -24,10 +39,10 @@ export function cheapToon(o = {}) {
   m.emi = new THREE.Color(emissive || '#000').multiplyScalar(emissiveIntensity);
   m.onBeforeCompile = s => {
     s.uniforms.emi = { value: m.emi }; s.uniforms.gdim = gfx.dim;
-    s.vertexShader = oneBone(s.vertexShader).replace('#include <common>', '#include <common>\nvarying float vL;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_SKINNING\nvec3 nL = mat3(bindMatrixInverse)*objectNormal;\n#else\nvec3 nL = normal;\n#endif\nvL = dot(normalize(mat3(modelMatrix)*nL), vec3(-.36,.76,.54));');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vL; uniform vec3 emi; uniform float gdim;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = diffuseColor.rgb*mix(vec3(.62,.50,.60), vec3(1.06,1.02,.95), smoothstep(-.02,.1,vL))*(.3+.7*gdim) + emi;');
+    s.vertexShader = oneBone(s.vertexShader).replace('#include <common>', '#include <common>\nvarying float vL, vR;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_SKINNING\nvec3 nL = mat3(bindMatrixInverse)*objectNormal;\n#else\nvec3 nL = normal;\n#endif\nvec3 nW = normalize(mat3(modelMatrix)*nL); vL = dot(nW, vec3(-.36,.76,.54)); vR = (1.-abs(dot(nW, normalize(cameraPosition-(modelMatrix*vec4(transformed,1.)).xyz))))*smoothstep(-.1,.5,nW.y);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vL, vR; uniform vec3 emi; uniform float gdim;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = diffuseColor.rgb*mix(vec3(.62,.50,.60), vec3(1.06,1.02,.95), smoothstep(-.02,.1,vL))*(1.+.1*smoothstep(.72,.8,vL)+.34*smoothstep(.5,.72,vR))*(.3+.7*gdim) + emi;');
   };
   return m;
 }

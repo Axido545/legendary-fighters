@@ -9,6 +9,7 @@ import { launch, updateProjs, SUPERS } from './powers.js';
 import { ROSTER, DEFAULT_TEAM, DIFF, ALLY } from './roster.js';
 import { sfx, initAudio, setSong } from './audio.js';
 import { gfx, rememberSlow } from './gfx.js';
+import { Post } from './post.js';
 import { buildChest, coinGeo, toon } from './models.js';
 import { skinOf, finishMatch, openChest, openAll } from './loot.js';
 import { SKINS, skinsOf } from './skins.js';
@@ -27,7 +28,7 @@ class Game {
     this.diffKey = DIFF[store.get('lf-diff', 'normal')] ? store.get('lf-diff', 'normal') : 'normal'; this.diff = DIFF[this.diffKey];
     const ok = (t, n) => Array.isArray(t) && t.length === n && new Set(t).size === n && t.every(i => ROSTER.some(r => r.id === i)), t3 = store.get('lf-team', DEFAULT_TEAM), t1 = store.get('lf-solo', ['bebe']);
     this.size = 3; this.foeIds = []; this.teams = { 3: ok(t3, 3) ? t3 : [...DEFAULT_TEAM], 1: ok(t1, 1) ? t1 : ['bebe'] }; // size : 3 contre 3 ou 1 contre 1
-    this.maps = {}; this.fx = new FX(this.scene);
+    this.maps = {}; this.fx = new FX(this.scene); this.post = gfx.light ? null : new Post(this.renderer); this.fx.onWave = (p, r) => { if (this.quality < 3) this.post?.wave(p, r); };
     this.all = Object.fromEntries(ROSTER.map(d => [d.id, new Fighter(d, 0, this)])); this.fighters = Object.values(this.all);
     this.portraits = {}; this.makePortraits(); this.makeChest(); this.quality = 0; this.newMap(); this.freshMap = true;
     this.dprMax = Math.min(window.devicePixelRatio || 1, 1.75); this.dpr = gfx.light ? Math.min(1, Math.sqrt(300000 / (innerWidth * innerHeight))) : this.dprMax; this.slowT = 0;
@@ -281,7 +282,8 @@ class Game {
       for (let left = dt; left > 1e-5; left -= 1 / 60) this.logic(Math.min(left, 1 / 60));
       this.fx.update(dt, this.ptScale); this.arena.update(real, this.cine ? 0.12 : 1, this.ptScale);
     }
-    this.cam(real); this.declutter(); this.ui.update(real); this.renderer.render(this.scene, this.camera);
+    this.cam(real); this.declutter(); this.ui.update(real);
+    if (this.post && this.quality < 3) { const S = this.arena.sky.material.uniforms; this.post.render(this.scene, this.camera, S.sunA.value ? S.sun.value : null, this.paused ? 0 : real); } else { this.renderer.setRenderTarget(null); this.renderer.render(this.scene, this.camera); }
   }
   // baisse automatiquement la qualité si l'appareil peine
   adapt(raw) {

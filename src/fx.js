@@ -14,7 +14,7 @@ class Pool {
       transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, uniforms: { scale: { value: 500 } },
       vertexShader: 'attribute vec4 acol; attribute float size; uniform float scale; varying vec4 c; void main(){ c = acol; vec4 p = modelViewMatrix*vec4(position,1.); gl_PointSize = size*scale/max(.1,-p.z); gl_Position = projectionMatrix*p; }',
       fragmentShader: additive
-        ? 'varying vec4 c; void main(){ float d = length(gl_PointCoord-.5)*2.; float a = max(0.,1.-d); a = a*a*1.4 + smoothstep(.45,.2,d)*.7; gl_FragColor = vec4(c.rgb, a*c.a); }'
+        ? 'varying vec4 c; void main(){ float d = length(gl_PointCoord-.5)*2.; float a = max(0.,1.-d); vec2 q = abs(gl_PointCoord-.5)*2.; float st = max(0.,1.-q.x*9.)*(1.-q.y) + max(0.,1.-q.y*9.)*(1.-q.x); a = a*a*1.4 + smoothstep(.42,.16,d)*.8 + st*.55; gl_FragColor = vec4(c.rgb, a*c.a); }'
         : 'varying vec4 c; void main(){ float d = length(gl_PointCoord-.5)*2.; float a = smoothstep(1.,.82,d); float s = smoothstep(.1,.9,length(gl_PointCoord-vec2(.38,.34))); gl_FragColor = vec4(c.rgb*(1.08-.3*s), a*c.a); }',
     });
     this.o = new THREE.Points(g, this.mat); this.o.frustumCulled = false; this.o.renderOrder = additive ? 6 : 5; scene.add(this.o);
@@ -36,8 +36,10 @@ class Pool {
 
 function burstTex() {
   const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.translate(128, 128);
-  const star = (R, r, n, col, rot) => { g.fillStyle = col; g.beginPath(); for (let i = 0; i < n * 2; i++) { const a = i / n * Math.PI + rot, q = (i % 2 ? r : R * (0.75 + 0.25 * Math.sin(i * 7.3))); g.lineTo(Math.cos(a) * q, Math.sin(a) * q); } g.fill(); };
-  star(124, 58, 11, '#ff7a1a', 0); star(100, 48, 11, '#ffd736', 0.1); star(68, 32, 10, '#ffffff', 0.2);
+  { const q = g.createRadialGradient(0, 0, 10, 0, 0, 126); q.addColorStop(0, 'rgba(255,190,70,.95)'); q.addColorStop(0.55, 'rgba(255,110,30,.45)'); q.addColorStop(1, 'rgba(255,70,20,0)'); g.fillStyle = q; g.fillRect(-128, -128, 256, 256); }
+  const grad = (R, a, b) => { const q = g.createRadialGradient(0, 0, 0, 0, 0, R); q.addColorStop(0.25, a); q.addColorStop(1, b); return q; };
+  const star = (R, r, n, col, rot) => { g.fillStyle = col; g.beginPath(); for (let i = 0; i < n * 2; i++) { const a = i / n * Math.PI + rot, q = (i % 2 ? r : R * (0.7 + 0.3 * Math.sin(i * 7.3))); g.lineTo(Math.cos(a) * q, Math.sin(a) * q); } g.fill(); };
+  star(122, 44, 12, grad(122, '#ff9a24', '#f2380f'), 0); star(98, 36, 12, grad(98, '#fff08a', '#ffb01e'), 0.1); star(64, 26, 11, grad(64, '#ffffff', '#fff3b0'), 0.2);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 const col = new THREE.Color(), tmp = new THREE.Vector3();
@@ -46,9 +48,12 @@ export class FX {
   constructor(scene) {
     this.scene = scene; this.glow = new Pool(scene, gfx.light ? 500 : 1300, true); this.solid = new Pool(scene, gfx.light ? 200 : 420, false);
     this.live = []; this.shake = 0;
-    const flat = new THREE.RingGeometry(0.72, 1, 48), disc = new THREE.SphereGeometry(1, 20, 14);
+    const flat = new THREE.RingGeometry(0.55, 1, 56, 3), disc = new THREE.SphereGeometry(1, 24, 16);
+    { const n = flat.attributes.position.count, c = new Float32Array(n * 3), K = [0, 0.22, 1, 0]; for (let i = 0; i < n; i++) c.fill(K[Math.floor(i / 57)], i * 3, i * 3 + 3); flat.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
     const mk = (geo, n, add = true) => Array.from({ length: n }, () => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending })); m.visible = false; m.renderOrder = 5; scene.add(m); return m; });
-    this.rings = mk(flat, 22); this.balls = mk(disc, 12);
+    this.rings = mk(flat, 22); this.rings.forEach(m => { m.material.vertexColors = true; }); this.balls = mk(disc, 12);
+    // les boules d'énergie sont creuses : lumineuses au bord, légères au centre
+    this.balls.forEach(m => { m.material.side = THREE.FrontSide; m.material.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vE;').replace('#include <project_vertex>', '#include <project_vertex>\nvE = 1.-abs(dot(normalize(normalMatrix*normal), normalize(mvPosition.xyz)));'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vE;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= .28+1.1*vE*vE;'); }; });
     const arc = new THREE.RingGeometry(0.62, 1.12, 30, 1, 0, 2.5), ac = new Float32Array(arc.attributes.position.count * 3);
     for (let i = 0; i < arc.attributes.position.count; i++) { const u = (i % 31) / 30, k = u * u * (i > 30 ? 0.35 : 1); ac.fill(k, i * 3, i * 3 + 3); }
     arc.setAttribute('color', new THREE.BufferAttribute(ac, 3)); this.arcs = mk(arc, 14); this.arcs.forEach(a => { a.material.vertexColors = true; });
@@ -94,7 +99,8 @@ export class FX {
   explosion(p, color, r = 2, big = false) {
     this.ball(p, '#ffffff', r * 0.4, 0.14, 0.8); this.ball(p, color, r * 0.85, 0.36, 0.5); this.ring(p, color, r * 1.8, 0.5); this.burst(p, r * 1.7, 0.25);
     this.spark(p, [color, '#ffffff', '#ffd23e'], big ? 46 : 22, { v: r * 5, s: 0.4, life: 0.55 }); this.spark(p, ['#fff2df', '#ffd9b0'], big ? 14 : 6, { v: r * 1.6, s: r * 0.45, life: 0.6, solid: true, grow: 0.8, a: 0.7 });
-    this.light(p, color, big ? 160 : 80, 0.45); this.shake = Math.max(this.shake, big ? 0.55 : 0.25);
+    this.onWave?.(p, big ? r * 1.25 : r * 0.7);
+    this.light(p, color, big ? 80 : 45, 0.4); this.shake = Math.max(this.shake, big ? 0.55 : 0.25);
   }
   // colonne verticale (lave, téléportation, tentacule d'encre)
   column(p, color, r, h, life, core = '#ffffff') {

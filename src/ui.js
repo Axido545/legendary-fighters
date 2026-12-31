@@ -4,7 +4,7 @@ import { ROSTER, byId, DIFF } from './roster.js';
 import { sfx, toggleMute, isMuted, isMusicOn, setMusicOn } from './audio.js';
 import { clamp } from './util.js';
 import { gfx, setPref } from './gfx.js';
-import { bag, canPay, BOXES, buyBox, boxEmpty, LOOT, priceOf, buySkin, wearSkin, skinOf, owns, useCode, PASSES, prog, reward, canClaim, waiting, claim, claimAll, buyPlus, seasonOver, newSeason, chestCount, CUP_STEP, CUP_CHESTS, PRE_STEP, cupsOf, prestige } from './loot.js';
+import { bag, canPay, BOXES, buyBox, boxEmpty, LOOT, priceOf, buySkin, wearSkin, skinOf, owns, useCode, PASSES, prog, reward, canClaim, waiting, claim, claimAll, buyPlus, seasonOver, newSeason, chestCount, CUP_STEP, CUP_CHESTS, PRE_STEP, cupsOf, prestige, INFINITE } from './loot.js';
 import { INFINI, pseudo, lastRank, send, leave, WHY, nth } from './rank.js';
 import { SKINS, SHOP, BOX_SKINS, PASS_SKINS, RARITY } from './skins.js';
 import { MAP_NAMES } from './maps.js';
@@ -23,7 +23,7 @@ const STAT = ['Vie', 'Vitesse', 'Puissance'];
 const money = n => n >= 1e9 ? `${fr(n / 1e9)} milliard${n >= 2e9 ? 's' : ''}` : fr(n), INF = '<span class="inf" role="img" aria-label="infini">∞</span>';
 const cupN = () => bag.inf ? '<span class="inf" role="img" aria-label="infini">∞</span>' : short(bag.cups);
 // blason de prestige : bronze, argent (3), or (5), violet (10)
-const PRE = n => n ? `<svg class="pre" viewBox="0 0 30 34" role="img" aria-label="Prestige ${n}"><path d="M15 2l12 5v11c0 7-5 11-12 14C8 29 3 25 3 18V7z" fill="${n < 3 ? '#e59a5c' : n < 5 ? '#d3deea' : n < 10 ? '#ffc93c' : '#c79bff'}" stroke="#2a1218" stroke-width="3" stroke-linejoin="round"/><text x="15" y="22.500" text-anchor="middle" font-family="Lilita" font-size="${n > 999 ? 12 : n > 99 ? 11 : n > 9 ? 14 : 17}" fill="#2a1218">${n > 999 ? Math.floor(n / 1000) + 'k' : n}</text></svg>` : '';
+const PRE = n => n ? `<svg class="pre" viewBox="0 0 30 34" role="img" aria-label="Prestige ${n}"><path d="M15 2l12 5v11c0 7-5 11-12 14C8 29 3 25 3 18V7z" fill="${n < 3 ? '#e59a5c' : n < 5 ? '#d3deea' : n < 10 ? '#ffc93c' : '#c79bff'}" stroke="#2a1218" stroke-width="3" stroke-linejoin="round"/><text x="15" y="22.500" text-anchor="middle" font-family="Lilita" font-size="${INFINITE ? 10 : n > 999 ? 12 : n > 99 ? 11 : n > 9 ? 14 : 17}" fill="#2a1218">${INFINITE ? 'MAX' : n > 999 ? Math.floor(n / 1000) + 'k' : n}</text></svg>` : '';
 const safe = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const list = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' et ' + a.at(-1) : a[0];
 export class UI {
@@ -36,7 +36,7 @@ export class UI {
     click('[data-go=chest]', () => G.toChest()); click('[data-go=chests]', () => G.toChest(true)); click('[data-go=shop]', () => this.openShop(G.phase === 'chest' && G.reward.tier ? 'box' : 'new', G.reward?.tier));
     $('#code').addEventListener('submit', e => {
       e.preventDefault(); const i = $('#code-in'), m = $('#code-msg'); if (!i.value.trim()) { i.focus(); return; }
-      const r = useCode(i.value); m.className = r.ok ? 'ok' : 'ko'; m.textContent = r.ok ? 'Code accepté : ' + (r.pass ? 'pass terminé ! Va récupérer tes cadeaux dans le Pass Dragon.' : r.rich ? 'pièces infinies ! Tu peux tout acheter.' : r.tr ? `+${fr(r.tr)} trophées pour ${list(r.who.map(i => byId[i].short))} !` : r.zero ? 'tu repars à 0 trophée ! Tes prestiges restent.' : r.inf ? 'trophées infinis ! Remets le code pour revenir à 0.' : r.cups ? `+${fr(r.cups)} trophées et +${fr(r.chests)} coffres !` : r.coins ? `+${r.coins.toLocaleString('fr-FR')} pièces !` : `+${fr(r.chests)} coffres !`) : r.why === 'full' ? 'Tes pass sont déjà terminés.' : r.why === 'used' ? 'Tu as déjà utilisé ce code sur cet appareil.' : 'Ce code n’existe pas. Vérifie l’orthographe.';
+      const r = useCode(i.value); m.className = r.ok ? 'ok' : 'ko'; m.textContent = r.ok ? 'Code accepté : ' + (r.pass ? 'pass terminé ! Va récupérer tes cadeaux dans le Pass Dragon.' : r.rich ? 'pièces infinies ! Tu peux tout acheter.' : r.tr ? `+${fr(r.tr)} trophées pour ${list(r.who.map(i => byId[i].short))} !` : r.zero ? 'tu repars à 0 trophée ! Tes prestiges restent.' : r.inf ? INFINITE ? 'tes trophées sont déjà infinis !' : 'trophées infinis ! Remets le code pour revenir à 0.' : r.cups ? `+${fr(r.cups)} trophées et +${fr(r.chests)} coffres !` : r.coins ? `+${r.coins.toLocaleString('fr-FR')} pièces !` : `+${fr(r.chests)} coffres !`) : r.why === 'full' ? 'Ton pass est déjà terminé.' : r.why === 'used' ? 'Tu as déjà utilisé ce code sur cet appareil.' : 'Ce code n’existe pas. Vérifie l’orthographe.';
       sfx(r.ok ? 'jackpot' : 'ui'); if (r.ok) { i.value = ''; i.blur(); } this.shop(); if (r.up) this.prest(r.up);
     });
     click('[data-go=controls]', () => { $('#controls').hidden = false; $('#controls .close').focus(); }); click('#controls .close', () => { $('#controls').hidden = true; });
@@ -50,7 +50,7 @@ export class UI {
     $('#roster').append(...ROSTER.map(d => { const b = el('pick', `<img alt="" src="${G.portraits[d.id]}"><span>${d.short}</span><i></i><u></u>`, 'button'); b.type = 'button'; b.dataset.id = d.id; b.style.setProperty('--c', d.color); b.onclick = () => { sfx('ui'); this.toggle(d.id); }; b.onpointerenter = () => this.info(d.id); b.onfocus = () => this.info(d.id); return b; }));
     $('#diff').append(...Object.entries(DIFF).map(([k, d]) => { const b = el('', d.n, 'button'); b.type = 'button'; b.dataset.k = k; b.onclick = () => { sfx('ui'); G.diffKey = k; G.diff = d; this.team(); }; return b; }));
     $('#shop-tabs').append(...[['new', 'Skins'], ['box', 'Coffres'], ['or', 'Or'], ['pass', 'Pass']].map(([k, n]) => { const b = el('', n, 'button'); b.type = 'button'; b.dataset.k = k; b.onclick = () => { sfx('ui'); this.tab(k); }; return b; }));
-    $('#rank-tabs').append(...[['all', 'Joueurs'], ['hero', 'Par perso'], ['mine', 'Mes persos']].map(([k, n]) => { const b = el('', n, 'button'); b.type = 'button'; b.dataset.k = k; b.onclick = () => { sfx('ui'); this.rank(k); }; return b; }));
+    $('#rank-tabs').append(...(INFINITE ? [['mine', 'Mes persos']] : [['all', 'Joueurs'], ['hero', 'Par perso'], ['mine', 'Mes persos']]).map(([k, n]) => { const b = el('', n, 'button'); b.type = 'button'; b.dataset.k = k; b.onclick = () => { sfx('ui'); this.rank(k); }; return b; }));
     $('#rank-heroes').append(...ROSTER.map(d => { const b = el('', `<img alt="" src="${G.look(d.id, null)}"><span>${d.short}</span>`, 'button'); b.type = 'button'; b.dataset.id = d.id; b.style.setProperty('--c', d.color); b.onclick = () => { sfx('ui'); this.rankH = d.id; this.rank('hero'); }; return b; }));
     $('#rank-form').addEventListener('submit', async e => {
       e.preventDefault(); const i = $('#rank-in'), b = $('#rank-form button'), n = i.value.trim(); if (!n) { i.focus(); return; } sfx('ui'); b.disabled = true; $('#rank-msg').textContent = 'Un instant…';
@@ -83,12 +83,13 @@ export class UI {
   // classement en ligne des vrais joueurs (en tout, ou pour un combattant), ou celui de tes combattants
   row(n, id, name, mid, cups, cls = '') { return el('rk' + (n < 4 ? ' top t' + n : '') + cls, `<b>${n}</b><img alt="" src="${this.G.look(byId[id] ? id : 'maitre', cls ? undefined : null)}"><span>${name}${mid}</span><em>${CUP}${cups}</em>`, 'li'); }
   async rank(k, name) {
+    if (INFINITE) k = 'mine'; // le jeu infini n'envoie rien au classement en ligne
     const go = this.rankN = (this.rankN || 0) + 1, O = $('#rank-list'), S = $('#rank-say'), all = k === 'all', hero = k === 'hero', H = hero ? this.rankH ||= this.G.teamIds[0] : ''; this.rankK = k; this.bank();
     $$('#rank-tabs button').forEach(e => e.setAttribute('aria-pressed', e.dataset.k === k)); $('#rank-heroes').hidden = !hero; $$('#rank-heroes button').forEach(e => { const on = e.dataset.id === H; e.setAttribute('aria-pressed', on); if (on && hero) e.parentNode.scrollLeft = e.offsetLeft - e.parentNode.clientWidth / 2 + e.offsetWidth / 2; });
     $('#rank-me').hidden = !all || !pseudo(); if (!name) this.rankForm(k !== 'mine' && !pseudo());
     if (k === 'mine') {
-      S.textContent = `Une partie donne 10 trophées à chaque combattant de ton équipe. Tous les ${PRE_STEP} trophées : un prestige et un Coffre Épique !`;
-      O.replaceChildren(...[...ROSTER].sort((a, b) => cupsOf(b.id) - cupsOf(a.id)).map((d, i) => { const c = cupsOf(d.id), p = prestige(d.id), left = PRE_STEP - c % PRE_STEP; return this.row(i + 1, d.id, d.name, `<small>Prestige ${fr(p + 1)} : encore ${left}</small><u><i style="transform:scaleX(${1 - left / PRE_STEP})"></i></u>`, short(c) + PRE(p), ' mine'); })); O.scrollTop = 0; return;
+      S.textContent = INFINITE ? 'Tous tes combattants ont le prestige maximum !' : `Une partie donne 10 trophées à chaque combattant de ton équipe. Tous les ${PRE_STEP} trophées : un prestige et un Coffre Épique !`;
+      O.replaceChildren(...[...ROSTER].sort((a, b) => cupsOf(b.id) - cupsOf(a.id)).map((d, i) => { const c = cupsOf(d.id), p = prestige(d.id), left = PRE_STEP - c % PRE_STEP; return this.row(i + 1, d.id, d.name, INFINITE ? '<small>Prestige maximum</small><u><i></i></u>' : `<small>Prestige ${fr(p + 1)} : encore ${left}</small><u><i style="transform:scaleX(${1 - left / PRE_STEP})"></i></u>`, short(c) + PRE(p), ' mine'); })); O.scrollTop = 0; return;
     }
     if (!name) { S.textContent = 'Chargement du classement…'; O.replaceChildren(); }
     const d = await send(this.G.teamIds[0], name || undefined, H); if (go !== this.rankN) return d;

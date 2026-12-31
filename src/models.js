@@ -3,7 +3,7 @@
 // fusionnées en un seul maillage à couleurs de sommets, pour rester fluide.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { gfx, cheapToon, oneBone } from './gfx.js';
+import { gfx, cheapToon, richToon, oneBone } from './gfx.js';
 import { BUILD2 } from './models2.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
@@ -13,8 +13,8 @@ export const toonRamp = new THREE.DataTexture(gradData, 4, 1, THREE.RedFormat);
 toonRamp.minFilter = toonRamp.magFilter = THREE.NearestFilter;
 toonRamp.needsUpdate = true;
 
-export const toon = (extra = {}) => gfx.light ? cheapToon({ vertexColors: true, side: THREE.DoubleSide, ...extra }) :
-  new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp, side: THREE.DoubleSide, ...extra });
+export const toon = ({ rim = 0.45, ...extra } = {}) => gfx.light ? cheapToon({ vertexColors: true, side: THREE.DoubleSide, ...extra }) :
+  richToon(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp, side: THREE.DoubleSide, ...extra }), rim);
 
 const outlineMat = new THREE.MeshBasicMaterial({ color: '#1d1220', side: THREE.BackSide });
 outlineMat.onBeforeCompile = s => {
@@ -57,12 +57,17 @@ function prep(g, color, p = [0, 0, 0], r = [0, 0, 0], s = 1) {
 export const part = (b, g, color, p, r, s) => { b.userData.parts.push(prep(g, color, p, r, s)); };
 export const glow = (b, g, color, p, r, s) => { b.userData.glow.push(prep(g, color, p, r, s)); };
 
+function shade(g, lo, hi, warm) {
+  const p = g.attributes.position, c = g.attributes.color, n = g.attributes.normal; let a = 1e9, b = -1e9; for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y < a) a = y; if (y > b) b = y; }
+  const h = b - a; if (h < 0.02) return; for (let i = 0; i < p.count; i++) { const u = (p.getY(i) - a) / h, k = (lo + (hi - lo) * u) * (n.getY(i) < -0.6 ? 0.9 : 1), t = (1 - u) * warm; c.setXYZ(i, c.getX(i) * k * (1 - t * 0.5), c.getY(i) * k * (1 - t), c.getZ(i) * k * (1 + t * 0.4)); }
+}
 export function finalize(root, mat, outline = true, skin = outline) {
   const list = [], solid = [], bones = [];
   root.traverse(o => { if (o.userData.parts) list.push(o); });
   for (const b of list) {
     const { parts, glow: gl, noOutline } = b.userData;
     if (parts.length) {
+      if (!skin) for (const p of parts) shade(p, 0.68, 1.12, 0.1); // pas les combattants : leurs skins retrouvent les pièces à leur couleur
       const g = mergeGeometries(parts);
       if (skin && !noOutline) { // articulation rigide d'un unique maillage animé : beaucoup moins d'appels de dessin
         const n = g.attributes.position.count, si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);

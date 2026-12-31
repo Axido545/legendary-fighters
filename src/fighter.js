@@ -19,7 +19,7 @@ let blobTex;
 export class Fighter {
   constructor(def, team, game) {
     this.def = def; this.id = def.id; this.team = team; this.game = game;
-    this.mat = toon(gfx.light ? { side: THREE.FrontSide } : {}); this.m = BUILD[def.id](this.mat); this.root = this.m.root;
+    this.mat = toon(gfx.light ? { side: THREE.FrontSide } : { rim: 0.9 }); this.m = BUILD[def.id](this.mat); this.root = this.m.root;
     this.pos = this.root.position; this.vel = new THREE.Vector3();
     this.stance = STANCE[def.id]; this.cur = newPose(); this.tgt = newPose(); setStance(this.cur, this.stance);
     blobTex ||= blob();

@@ -5,12 +5,20 @@ import { rand, TAU } from './util.js';
 import { gfx, cheapToon } from './gfx.js';
 
 export const ARENA_R = 14;
+// toile de sol : deux fois plus fine en beaux graphismes ; F reste 512 pour les dessins
+export function floorCanvas(paint) {
+  const k = gfx.light ? 1 : 2, S = 1024, c = document.createElement('canvas'); c.width = c.height = S * k; const g = c.getContext('2d'), F = S / 2; g.scale(k, k); g.translate(F, F); g.save(); paint(g, F); g.restore();
+  for (let i = 0; i < 900; i++) { const a = rand(0, TAU), r = Math.sqrt(Math.random()) * F, l = rand(3, 26); g.strokeStyle = i % 2 ? 'rgba(255,255,255,.10)' : 'rgba(50,15,40,.09)'; g.lineWidth = rand(1, 3.4); g.beginPath(); g.arc(0, 0, r, a, a + l / (r + 20)); g.stroke(); }
+  const light = (mode, stops, x = 0, y = 0, r = F) => { const q = g.createRadialGradient(x, y, 0, x, y, r); stops.forEach(([o, col]) => q.addColorStop(o, col)); g.globalCompositeOperation = mode; g.fillStyle = q; g.fillRect(-F, -F, S, S); g.globalCompositeOperation = 'source-over'; };
+  light('multiply', [[0, '#ffffff'], [0.45, '#f6ecf0'], [0.8, '#d2bccb'], [0.95, '#a98ba6'], [1, '#8d6f90']]); light('soft-light', [[0, 'rgba(255,244,214,.32)'], [0.6, 'rgba(255,236,200,.1)'], [1, 'rgba(255,236,200,0)']], -F * 0.12, -F * 0.1, F * 0.8);
+  return c;
+}
 const FOG = '#ffc59b';
 
 function sky() {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { lin: { value: 0 }, t: { value: 0 }, dim: { value: 1 }, sun: { value: new THREE.Vector3(0.35, 0.2, -1).normalize() } },
+    uniforms: { lin: { value: 0 }, t: { value: 0 }, dim: { value: 1 }, sun: { value: new THREE.Vector3(0.35, 0.2, -1).normalize() }, sunA: { value: 1 } },
     vertexShader: 'varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
     fragmentShader: `varying vec3 d; uniform float t, dim, lin; uniform vec3 sun;
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
@@ -23,7 +31,7 @@ function sky() {
         c = mix(c, vec3(.26,.52,.80), smoothstep(.24,.55,y));
         c = mix(c, vec3(.07,.20,.50), smoothstep(.5,1.,y));
         float s = dot(v, sun);
-        c += vec3(1.,.6,.25)*pow(max(s,0.),22.)*.24;
+        c += vec3(1.,.6,.25)*(pow(max(s,0.),22.)*.24+pow(max(s,0.),6.)*.12);
         c = mix(c, vec3(1.,.95,.74), smoothstep(.9945,.9952,s));
         c += vec3(1.,.8,.4)*smoothstep(.984,.9925,s)*.16;
         float a = atan(v.x, -v.z);
@@ -40,9 +48,7 @@ function sky() {
 }
 
 function floorTexture() {
-  const S = 1024, c = document.createElement('canvas'); c.width = c.height = S;
-  const g = c.getContext('2d'), R = S / 2;
-  g.translate(R, R);
+  const S = 1024, c = floorCanvas((g, R) => {
   g.fillStyle = '#d9b48c'; g.fillRect(-R, -R, S, S);
   const cols = ['#e3c19a', '#d8b18a', '#dcb893', '#cfa67f', '#e6c8a4'];
   const rings = [[0.98, 0.82, 40], [0.82, 0.67, 32], [0.67, 0.52, 26], [0.5, 0.36, 18]];
@@ -68,6 +74,7 @@ function floorTexture() {
   g.fillStyle = '#f2b632';
   for (let k = 0; k < 8; k++) { g.save(); g.rotate(k / 8 * TAU); g.beginPath(); g.moveTo(0, -0.045 * R); g.lineTo(0.15 * R, 0); g.lineTo(0, 0.045 * R); g.fill(); g.restore(); }
   g.fillStyle = '#a92d29'; g.beginPath(); g.arc(0, 0, 0.055 * R, 0, TAU); g.fill();
+  });
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; if (gfx.light) t.minFilter = THREE.LinearMipmapNearestFilter; else t.anisotropy = 8;
   return t;
 }
@@ -229,7 +236,7 @@ export function buildArena(scene) {
 
   root.add(far);
   A.bake = renderer => { // panorama cubique du décor lointain
-    const rt = new THREE.WebGLCubeRenderTarget(768, { colorSpace: THREE.SRGBColorSpace, generateMipmaps: false }), cam = new THREE.CubeCamera(0.5, 400, rt), sc = new THREE.Scene(); cam.position.set(0, 3.5, 3); sc.fog = A.fog; A.sky.material.uniforms.lin.value = 1; sc.add(A.sky, far, cam); cam.updateMatrixWorld(true); cam.update(renderer, sc); A.bg = rt.texture;
+    const rt = new THREE.WebGLCubeRenderTarget(1024, { colorSpace: THREE.SRGBColorSpace, generateMipmaps: false }), cam = new THREE.CubeCamera(0.5, 400, rt), sc = new THREE.Scene(); cam.position.set(0, 3.5, 3); sc.fog = A.fog; A.sky.material.uniforms.lin.value = 1; sc.add(A.sky, far, cam); cam.updateMatrixWorld(true); cam.update(renderer, sc); A.bg = rt.texture;
   };
   // ---- lumières
   A.hemi = new THREE.HemisphereLight('#fff0e6', '#b98aa8', 2.05); if (!gfx.light) root.add(A.hemi);
