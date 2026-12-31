@@ -9,6 +9,8 @@ const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(me)); } catc
 export const pseudo = () => me.pseudo;
 export const lastRank = () => me.rang;
 
+export const INFINI = 999999999; // « trophées infinis »
+
 async function call(path, body) {
   const stop = new AbortController(), t = setTimeout(() => stop.abort(), 9000);
   try {
@@ -16,12 +18,12 @@ async function call(path, body) {
     const d = await r.json(); return typeof d?.ok === 'boolean' ? d : { ok: false, why: 'reseau' };
   } catch { return { ok: false, why: 'reseau' }; } finally { clearTimeout(t); }
 }
-// envoie le score (avec un pseudo pour s'inscrire ou en changer) et renvoie le classement
-export async function send(hero, name = me.pseudo) {
-  if (!name) return call('top');
+// envoie les trophées (avec un pseudo pour s'inscrire ou en changer) et renvoie le classement général, ou celui du combattant « classe »
+export async function send(hero, name = me.pseudo, classe = '') {
+  if (!name) return call('top' + (classe && '?classe=' + classe));
   if (!me.jeton) me.jeton = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
-  const d = await call('score', { jeton: me.jeton, pseudo: name, trophees: bag.won, perso: hero });
-  if (d.ok) { me.pseudo = d.pseudo; me.rang = d.rang; keep(); } else if (name === me.pseudo && ['refuse', 'pris'].includes(d.why)) { me.pseudo = ''; keep(); } // pseudo retiré par la modération
+  const d = await call('score', { jeton: me.jeton, pseudo: name, trophees: bag.inf ? INFINI : bag.cups, persos: bag.tr, perso: hero, classe });
+  if (d.ok) { me.pseudo = d.pseudo; if (!classe) me.rang = d.rang; keep(); } else if (name === me.pseudo && ['refuse', 'pris'].includes(d.why)) { me.pseudo = ''; keep(); } // pseudo retiré par la modération
   return d;
 }
 export async function leave() { const d = await call('efface', { jeton: me.jeton }); if (d.ok) { me = { jeton: '', pseudo: '', rang: 0 }; keep(); } return d; }

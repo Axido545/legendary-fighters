@@ -5,7 +5,7 @@ import { sfx, toggleMute, isMuted, isMusicOn, setMusicOn } from './audio.js';
 import { clamp } from './util.js';
 import { gfx, setPref } from './gfx.js';
 import { bag, canPay, BOXES, buyBox, boxEmpty, LOOT, priceOf, buySkin, wearSkin, skinOf, owns, useCode, PASSES, prog, reward, canClaim, waiting, claim, claimAll, buyPlus, seasonOver, newSeason, chestCount, CUP_STEP, CUP_CHESTS, PRE_STEP, cupsOf, prestige } from './loot.js';
-import { pseudo, lastRank, send, leave, WHY, nth } from './rank.js';
+import { INFINI, pseudo, lastRank, send, leave, WHY, nth } from './rank.js';
 import { SKINS, SHOP, BOX_SKINS, PASS_SKINS, RARITY } from './skins.js';
 import { MAP_NAMES } from './maps.js';
 
@@ -50,10 +50,11 @@ export class UI {
     $('#roster').append(...ROSTER.map(d => { const b = el('pick', `<img alt="" src="${G.portraits[d.id]}"><span>${d.short}</span><i></i><u></u>`, 'button'); b.type = 'button'; b.dataset.id = d.id; b.style.setProperty('--c', d.color); b.onclick = () => { sfx('ui'); this.toggle(d.id); }; b.onpointerenter = () => this.info(d.id); b.onfocus = () => this.info(d.id); return b; }));
     $('#diff').append(...Object.entries(DIFF).map(([k, d]) => { const b = el('', d.n, 'button'); b.type = 'button'; b.dataset.k = k; b.onclick = () => { sfx('ui'); G.diffKey = k; G.diff = d; this.team(); }; return b; }));
     $('#shop-tabs').append(...[['new', 'Skins'], ['box', 'Coffres'], ['or', 'Or'], ['pass', 'Pass']].map(([k, n]) => { const b = el('', n, 'button'); b.type = 'button'; b.dataset.k = k; b.onclick = () => { sfx('ui'); this.tab(k); }; return b; }));
-    $('#rank-tabs').append(...[['all', 'Joueurs'], ['mine', 'Mes persos']].map(([k, n]) => { const b = el('', n, 'button'); b.type = 'button'; b.dataset.k = k; b.onclick = () => { sfx('ui'); this.rank(k); }; return b; }));
+    $('#rank-tabs').append(...[['all', 'Joueurs'], ['hero', 'Par perso'], ['mine', 'Mes persos']].map(([k, n]) => { const b = el('', n, 'button'); b.type = 'button'; b.dataset.k = k; b.onclick = () => { sfx('ui'); this.rank(k); }; return b; }));
+    $('#rank-heroes').append(...ROSTER.map(d => { const b = el('', `<img alt="" src="${G.look(d.id, null)}"><span>${d.short}</span>`, 'button'); b.type = 'button'; b.dataset.id = d.id; b.style.setProperty('--c', d.color); b.onclick = () => { sfx('ui'); this.rankH = d.id; this.rank('hero'); }; return b; }));
     $('#rank-form').addEventListener('submit', async e => {
       e.preventDefault(); const i = $('#rank-in'), b = $('#rank-form button'), n = i.value.trim(); if (!n) { i.focus(); return; } sfx('ui'); b.disabled = true; $('#rank-msg').textContent = 'Un instant…';
-      const d = await this.rank('all', n); b.disabled = false; if (d.ok) { sfx('jackpot'); i.blur(); } else $('#rank-msg').textContent = WHY[d.why] || 'Le classement ne répond pas. Vérifie ta connexion Internet et réessaie.';
+      const d = await this.rank(this.rankK, n); b.disabled = false; if (d.ok) { sfx('jackpot'); i.blur(); } else $('#rank-msg').textContent = WHY[d.why] || 'Le classement ne répond pas. Vérifie ta connexion Internet et réessaie.';
     });
     click('#rank-new', () => { this.rankForm($('#rank-form').hidden); if (!$('#rank-form').hidden) $('#rank-in').focus(); });
     click('#rank-out', async b => { if (b.textContent !== 'Sûr ? Touche encore') { b.textContent = 'Sûr ? Touche encore'; return; } const d = await leave(); if (d.ok) this.rank('all'); else { b.textContent = 'Me retirer'; $('#rank-say').textContent = 'Impossible de te retirer pour l’instant. Réessaie plus tard.'; } });
@@ -79,21 +80,22 @@ export class UI {
     $$('.wait').forEach(b => { b.hidden = !n; b.textContent = n > 1 ? `OUVRIR ${boxes(n)}` : 'OUVRIR 1 COFFRE'; });
     const w = waiting('d'); $('#dot').hidden = !w; $('#dot').textContent = w;
   }
-  // classement en ligne des vrais joueurs, ou celui de tes combattants
+  // classement en ligne des vrais joueurs (en tout, ou pour un combattant), ou celui de tes combattants
   row(n, id, name, mid, cups, cls = '') { return el('rk' + (n < 4 ? ' top t' + n : '') + cls, `<b>${n}</b><img alt="" src="${this.G.look(byId[id] ? id : 'maitre', cls ? undefined : null)}"><span>${name}${mid}</span><em>${CUP}${cups}</em>`, 'li'); }
   async rank(k, name) {
-    this.rankK = k; this.bank(); $$('#rank-tabs button').forEach(e => e.setAttribute('aria-pressed', e.dataset.k === k)); const O = $('#rank-list'), S = $('#rank-say'), all = k === 'all';
-    $('#rank-me').hidden = !all || !pseudo(); if (!name) this.rankForm(all && !pseudo());
-    if (!all) {
+    const go = this.rankN = (this.rankN || 0) + 1, O = $('#rank-list'), S = $('#rank-say'), all = k === 'all', hero = k === 'hero', H = hero ? this.rankH ||= this.G.teamIds[0] : ''; this.rankK = k; this.bank();
+    $$('#rank-tabs button').forEach(e => e.setAttribute('aria-pressed', e.dataset.k === k)); $('#rank-heroes').hidden = !hero; $$('#rank-heroes button').forEach(e => { const on = e.dataset.id === H; e.setAttribute('aria-pressed', on); if (on && hero) e.parentNode.scrollLeft = e.offsetLeft - e.parentNode.clientWidth / 2 + e.offsetWidth / 2; });
+    $('#rank-me').hidden = !all || !pseudo(); if (!name) this.rankForm(k !== 'mine' && !pseudo());
+    if (k === 'mine') {
       S.textContent = `Une partie donne 10 trophées à chaque combattant de ton équipe. Tous les ${PRE_STEP} trophées : un prestige et un Coffre Épique !`;
       O.replaceChildren(...[...ROSTER].sort((a, b) => cupsOf(b.id) - cupsOf(a.id)).map((d, i) => { const c = cupsOf(d.id), p = prestige(d.id), left = PRE_STEP - c % PRE_STEP; return this.row(i + 1, d.id, d.name, `<small>Prestige ${fr(p + 1)} : encore ${left}</small><u><i style="transform:scaleX(${1 - left / PRE_STEP})"></i></u>`, short(c) + PRE(p), ' mine'); })); O.scrollTop = 0; return;
     }
     if (!name) { S.textContent = 'Chargement du classement…'; O.replaceChildren(); }
-    const go = this.rankN = (this.rankN || 0) + 1, d = await send(this.G.teamIds[0], name || undefined); if (go !== this.rankN || this.rankK !== 'all') return d;
-    if (!d.ok) { if (!name) { S.textContent = WHY[d.why] || 'Le classement ne répond pas. Vérifie ta connexion Internet, puis touche « Joueurs » pour réessayer.'; this.rankForm(!pseudo() && !!WHY[d.why]); $('#rank-me').hidden = !pseudo(); } return d; }
-    $('#rank-me').hidden = !pseudo(); this.rankForm(!pseudo());
-    S.textContent = pseudo() ? `Tu es ${nth(d.rang)} sur ${pl(d.total, 'joueur')}. Seuls les trophées gagnés en jouant comptent ici, pas ceux des codes.` : d.total ? 'Choisis un pseudo pour entrer dans le classement !' : 'Personne pour l’instant. Choisis un pseudo et sois le premier !';
-    O.replaceChildren(...d.top.map((p, i) => this.row(i + 1, p.h, safe(p.p) + (p.moi ? ' (toi)' : ''), '', fr(p.n), p.moi ? ' me' : ''))); if (pseudo() && !d.top.some(p => p.moi)) O.append(this.row(d.rang, this.G.teamIds[0], safe(d.pseudo) + ' (toi)', '', fr(d.n), ' me'));
+    const d = await send(this.G.teamIds[0], name || undefined, H); if (go !== this.rankN) return d;
+    if (!d.ok) { if (!name) { S.textContent = WHY[d.why] || `Le classement ne répond pas. Vérifie ta connexion Internet, puis touche « ${hero ? 'Par perso' : 'Joueurs'} » pour réessayer.`; this.rankForm(!pseudo() && !!WHY[d.why]); $('#rank-me').hidden = !all || !pseudo(); } return d; }
+    $('#rank-me').hidden = !all || !pseudo(); this.rankForm(!pseudo()); const N = hero ? byId[H].name : '', num = n => n >= INFINI ? INF : fr(n) + (hero ? PRE(Math.floor(n / PRE_STEP)) : ''), line = (i, p, me) => this.row(i, p.h, safe(p.p) + (me ? ' (toi)' : ''), '', num(p.n), me ? ' me' : '');
+    S.textContent = !pseudo() ? d.total ? 'Choisis un pseudo pour entrer dans le classement !' : 'Personne pour l’instant. Choisis un pseudo et sois le premier !' : !d.rang ? `${N} : tu n’as pas encore de trophées. Joue avec ce combattant pour entrer dans son classement !` : `${hero ? N + ' : tu' : 'Tu'} es ${nth(d.rang)} sur ${pl(d.total, 'joueur')}.`;
+    O.replaceChildren(...d.top.map((p, i) => line(i + 1, p, p.moi))); if (d.rang && !d.top.some(p => p.moi)) O.append(line(d.rang, { h: H || this.G.teamIds[0], p: d.pseudo, n: d.n }, true));
     const m = O.querySelector('.me'); O.scrollTop = m ? m.offsetTop - O.clientHeight / 2 + m.offsetHeight / 2 : 0; return d;
   }
   rankForm(on) { $('#rank-form').hidden = !on; $('#rank-msg').textContent = ''; $('#rank-out').textContent = 'Me retirer'; if (on) $('#rank-in').value = pseudo(); }

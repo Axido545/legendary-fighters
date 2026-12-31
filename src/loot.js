@@ -18,7 +18,7 @@ export const BOXES = {
 // pièces reçues quand tous les skins de la rareté tirée sont déjà trouvés
 const DUP = { rare: 1500, epique: 3000, legendaire: 6000, mythique: 50000 };
 // codes secrets, utilisables une fois par appareil (majuscules et minuscules acceptées)
-export const CODES = { kahil: { coins: 1000000 }, aylan: { chests: 100 }, maman: { pass: true }, pass: { pass: true }, ali: { pass: true }, 67: { chests: 1000 }, 2027: { chests: 1000000 }, 2026: { cups: 1000000 }, piece: { zero: true }, win: { rich: true }, db: { tr: 200000, who: ['bebe', 'maitre', 'mamie'] } };
+export const CODES = { kahil: { coins: 1000000 }, aylan: { chests: 100 }, maman: { pass: true }, pass: { pass: true }, ali: { pass: true }, 67: { chests: 1000 }, 2027: { chests: 1000000 }, 2026: { cups: 1000000 }, piece: { zero: true }, win: { rich: true }, irl: { cups: 500000 }, db: { tr: 200000, who: ['bebe', 'maitre', 'mamie'] } };
 // trophées : 10 par partie terminée, et 10 coffres chaque fois qu'on passe un nouveau millier
 export const CUPS = 10, CUP_STEP = 1000, CUP_CHESTS = 10;
 // chaque combattant de l'équipe a aussi ses propres trophées ; tous les 100, il gagne un prestige et un Coffre Épique
@@ -101,7 +101,7 @@ export function finishMatch(win, diff, team = []) {
   const g = { win: win ? 1 : 0, levels: [], up: [], cups: CUPS, tier: addCups(CUPS) }; if (win) bag.chests[diff]++;
   if (win) for (const t of ['mythique', 'epique']) if (!g.box && Math.random() < BOXES[t].bonus) { bag.box[t]++; g.box = t; }
   if (bag.inf && !g.tier) { bag.chests.normal += CUP_CHESTS; g.tier = CUP_CHESTS; } // trophées infinis : le palier est atteint à chaque partie
-  bag.won += CUPS;
+  bag.won += CUPS; // trophées gagnés en jouant : gardés, mais le classement compte tous les trophées
   for (const f of team) { const a = prestige(f); bag.tr[f] = cupsOf(f) + CUPS; if (prestige(f) > a) { g.up.push(f); bag.box.epique++; } }
   for (const k in PASSES) if (prog(k).pass < PASSES[k].len) g.levels.push([PASSES[k].n, ++prog(k).pass]);
   save(); return g;
