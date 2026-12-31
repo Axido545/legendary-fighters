@@ -1,9 +1,29 @@
-// Classement : les autres joueurs sont inventés (le jeu n'a pas de serveur), et le jeu le dit à l'écran.
-import { ROSTER } from './roster.js';
+// Classement en ligne : de vrais joueurs seulement. Rien n'est envoyé tant que le joueur n'a pas choisi de pseudo.
+// Le serveur est une petite extension WordPress, gardée hors du dépôt public.
 import { bag } from './loot.js';
 
-const NAMES = ['Zéphyr le Boss', 'Capitaine Baffe', 'Turbo Noisette', 'Reine Pif-Paf', 'Dragon Moutarde', 'Kiki Tornade', 'Super Cornichon', 'Maître Pastèque', 'Bouboule 3000', 'Lune Rapide', 'Robo Patate', 'Princesse Kaboum', 'Ninja Raclette', 'Tonton Fusée', 'Panda Furax', 'Flocon Ninja', 'Mister Bagarre', 'Croquette', 'Vélo Magique', 'Zigzag', 'Baron Banane', 'Étoile Punchy', 'Chaussette Pro', 'Tartine Volante', 'Coco Boxe', 'Sushi Solaire', 'Grand Méchant Mou', 'Biscuit Turbo', 'Loupiote', 'Pistache', 'Madame Uppercut', 'Gaufre Atomique', 'Rayo', 'Petit Tonnerre', 'Bulle de Combat', 'Caramel Dur', 'Tigre en Tongs', 'Mimi Castagne', 'Popcorn', 'Le Roi du Ring', 'Citron Givré', 'Marmotte Express', 'Zouzou', 'Crêpe Suzon', 'Poulet Cosmique', 'Doudou Costaud', 'Moustache', 'Lapin Débutant', 'Tout Mou'];
-// du plus fort (1,5 million) au plus faible (20) : chaque rang gagné demande un peu plus de trophées que le précédent
-export const BOTS = NAMES.map((name, i) => ({ name, id: ROSTER[(i * 7 + 3) % ROSTER.length].id, n: Math.round(20 * 75000 ** ((NAMES.length - 1 - i) / (NAMES.length - 1)) * (1 + (i * 37 % 11) / 100)) })).sort((a, b) => b.n - a.n);
-export const rankOf = (n = bag.inf ? Infinity : bag.cups) => 1 + BOTS.filter(b => b.n > n).length;
+const URL = 'https://www.webproeco.fr/wp-json/papi/v1/', KEY = 'lf-online';
+let me = null; try { me = JSON.parse(localStorage.getItem(KEY)); } catch { /* stockage indisponible ou abîmé */ }
+if (!me || !/^[a-f0-9]{32}$/.test(me.jeton)) me = { jeton: '', pseudo: '', rang: 0 };
+const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(me)); } catch { /* idem */ } };
+export const pseudo = () => me.pseudo;
+export const lastRank = () => me.rang;
+
+async function call(path, body) {
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 9000);
+  try {
+    const r = await fetch(URL + path, { method: body ? 'POST' : 'GET', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body && JSON.stringify(body), signal: stop.signal, credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' });
+    const d = await r.json(); return typeof d?.ok === 'boolean' ? d : { ok: false, why: 'reseau' };
+  } catch { return { ok: false, why: 'reseau' }; } finally { clearTimeout(t); }
+}
+// envoie le score (avec un pseudo pour s'inscrire ou en changer) et renvoie le classement
+export async function send(hero, name = me.pseudo) {
+  if (!name) return call('top');
+  if (!me.jeton) me.jeton = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
+  const d = await call('score', { jeton: me.jeton, pseudo: name, trophees: bag.won, perso: hero });
+  if (d.ok) { me.pseudo = d.pseudo; me.rang = d.rang; keep(); } else if (name === me.pseudo && ['refuse', 'pris'].includes(d.why)) { me.pseudo = ''; keep(); } // pseudo retiré par la modération
+  return d;
+}
+export async function leave() { const d = await call('efface', { jeton: me.jeton }); if (d.ok) { me = { jeton: '', pseudo: '', rang: 0 }; keep(); } return d; }
+export const WHY = { longueur: 'Ton pseudo doit faire de 3 à 14 lettres.', signes: 'Utilise seulement des lettres, des chiffres, des espaces et des tirets.', chiffres: 'Pas plus de 4 chiffres dans ton pseudo.', refuse: 'Ce pseudo n’est pas accepté. Choisis-en un autre.', pris: 'Ce pseudo est déjà pris. Choisis-en un autre.', vite: 'Attends une minute, puis réessaie.', trop: 'Trop de nouveaux joueurs ici aujourd’hui. Réessaie demain.' };
 export const nth = n => n === 1 ? '1er' : n + 'e';

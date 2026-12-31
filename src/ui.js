@@ -5,7 +5,7 @@ import { sfx, toggleMute, isMuted, isMusicOn, setMusicOn } from './audio.js';
 import { clamp } from './util.js';
 import { gfx, setPref } from './gfx.js';
 import { bag, canPay, BOXES, buyBox, boxEmpty, LOOT, priceOf, buySkin, wearSkin, skinOf, owns, useCode, PASSES, prog, reward, canClaim, waiting, claim, claimAll, buyPlus, seasonOver, newSeason, chestCount, CUP_STEP, CUP_CHESTS, PRE_STEP, cupsOf, prestige } from './loot.js';
-import { BOTS, rankOf, nth } from './rank.js';
+import { pseudo, lastRank, send, leave, WHY, nth } from './rank.js';
 import { SKINS, SHOP, BOX_SKINS, PASS_SKINS, RARITY } from './skins.js';
 import { MAP_NAMES } from './maps.js';
 
@@ -23,7 +23,8 @@ const STAT = ['Vie', 'Vitesse', 'Puissance'];
 const money = n => n >= 1e9 ? `${fr(n / 1e9)} milliard${n >= 2e9 ? 's' : ''}` : fr(n), INF = '<span class="inf" role="img" aria-label="infini">∞</span>';
 const cupN = () => bag.inf ? '<span class="inf" role="img" aria-label="infini">∞</span>' : short(bag.cups);
 // blason de prestige : bronze, argent (3), or (5), violet (10)
-const PRE = n => n ? `<svg class="pre" viewBox="0 0 30 34" role="img" aria-label="Prestige ${n}"><path d="M15 2l12 5v11c0 7-5 11-12 14C8 29 3 25 3 18V7z" fill="${n < 3 ? '#e59a5c' : n < 5 ? '#d3deea' : n < 10 ? '#ffc93c' : '#c79bff'}" stroke="#2a1218" stroke-width="3" stroke-linejoin="round"/><text x="15" y="22.500" text-anchor="middle" font-family="Lilita" font-size="${n > 99 ? 11 : n > 9 ? 14 : 17}" fill="#2a1218">${n}</text></svg>` : '';
+const PRE = n => n ? `<svg class="pre" viewBox="0 0 30 34" role="img" aria-label="Prestige ${n}"><path d="M15 2l12 5v11c0 7-5 11-12 14C8 29 3 25 3 18V7z" fill="${n < 3 ? '#e59a5c' : n < 5 ? '#d3deea' : n < 10 ? '#ffc93c' : '#c79bff'}" stroke="#2a1218" stroke-width="3" stroke-linejoin="round"/><text x="15" y="22.500" text-anchor="middle" font-family="Lilita" font-size="${n > 999 ? 12 : n > 99 ? 11 : n > 9 ? 14 : 17}" fill="#2a1218">${n > 999 ? Math.floor(n / 1000) + 'k' : n}</text></svg>` : '';
+const safe = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const list = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' et ' + a.at(-1) : a[0];
 export class UI {
   constructor(G) {
@@ -35,7 +36,7 @@ export class UI {
     click('[data-go=chest]', () => G.toChest()); click('[data-go=chests]', () => G.toChest(true)); click('[data-go=shop]', () => this.openShop(G.phase === 'chest' && G.reward.tier ? 'box' : 'new', G.reward?.tier));
     $('#code').addEventListener('submit', e => {
       e.preventDefault(); const i = $('#code-in'), m = $('#code-msg'); if (!i.value.trim()) { i.focus(); return; }
-      const r = useCode(i.value); m.className = r.ok ? 'ok' : 'ko'; m.textContent = r.ok ? 'Code accepté : ' + (r.pass ? 'pass terminés ! Va récupérer tes cadeaux dans les pass.' : r.rich ? 'pièces infinies ! Tu peux tout acheter.' : r.zero ? 'tu repars à 0 trophée ! Tes prestiges restent.' : r.inf ? 'trophées infinis ! Remets le code pour revenir à 0.' : r.cups ? `+${fr(r.cups)} trophées et +${fr(r.chests)} coffres !` : r.coins ? `+${r.coins.toLocaleString('fr-FR')} pièces !` : `+${fr(r.chests)} coffres !`) : r.why === 'full' ? 'Tes pass sont déjà terminés.' : r.why === 'used' ? 'Tu as déjà utilisé ce code sur cet appareil.' : 'Ce code n’existe pas. Vérifie l’orthographe.';
+      const r = useCode(i.value); m.className = r.ok ? 'ok' : 'ko'; m.textContent = r.ok ? 'Code accepté : ' + (r.pass ? 'pass terminés ! Va récupérer tes cadeaux dans les pass.' : r.rich ? 'pièces infinies ! Tu peux tout acheter.' : r.tr ? `+${fr(r.tr)} trophées pour ${list(r.who.map(i => byId[i].short))} !` : r.zero ? 'tu repars à 0 trophée ! Tes prestiges restent.' : r.inf ? 'trophées infinis ! Remets le code pour revenir à 0.' : r.cups ? `+${fr(r.cups)} trophées et +${fr(r.chests)} coffres !` : r.coins ? `+${r.coins.toLocaleString('fr-FR')} pièces !` : `+${fr(r.chests)} coffres !`) : r.why === 'full' ? 'Tes pass sont déjà terminés.' : r.why === 'used' ? 'Tu as déjà utilisé ce code sur cet appareil.' : 'Ce code n’existe pas. Vérifie l’orthographe.';
       sfx(r.ok ? 'jackpot' : 'ui'); if (r.ok) { i.value = ''; i.blur(); } this.shop();
     });
     click('[data-go=controls]', () => { $('#controls').hidden = false; $('#controls .close').focus(); }); click('#controls .close', () => { $('#controls').hidden = true; });
@@ -50,6 +51,12 @@ export class UI {
     $('#diff').append(...Object.entries(DIFF).map(([k, d]) => { const b = el('', d.n, 'button'); b.type = 'button'; b.dataset.k = k; b.onclick = () => { sfx('ui'); G.diffKey = k; G.diff = d; this.team(); }; return b; }));
     $('#shop-tabs').append(...[['new', 'Skins'], ['box', 'Coffres'], ['or', 'Or'], ['pass', 'Pass']].map(([k, n]) => { const b = el('', n, 'button'); b.type = 'button'; b.dataset.k = k; b.onclick = () => { sfx('ui'); this.tab(k); }; return b; }));
     $('#rank-tabs').append(...[['all', 'Joueurs'], ['mine', 'Mes persos']].map(([k, n]) => { const b = el('', n, 'button'); b.type = 'button'; b.dataset.k = k; b.onclick = () => { sfx('ui'); this.rank(k); }; return b; }));
+    $('#rank-form').addEventListener('submit', async e => {
+      e.preventDefault(); const i = $('#rank-in'), b = $('#rank-form button'), n = i.value.trim(); if (!n) { i.focus(); return; } sfx('ui'); b.disabled = true; $('#rank-msg').textContent = 'Un instant…';
+      const d = await this.rank('all', n); b.disabled = false; if (d.ok) { sfx('jackpot'); i.blur(); } else $('#rank-msg').textContent = WHY[d.why] || 'Le classement ne répond pas. Vérifie ta connexion Internet et réessaie.';
+    });
+    click('#rank-new', () => { this.rankForm($('#rank-form').hidden); if (!$('#rank-form').hidden) $('#rank-in').focus(); });
+    click('#rank-out', async b => { if (b.textContent !== 'Sûr ? Touche encore') { b.textContent = 'Sûr ? Touche encore'; return; } const d = await leave(); if (d.ok) this.rank('all'); else { b.textContent = 'Me retirer'; $('#rank-say').textContent = 'Impossible de te retirer pour l’instant. Réessaie plus tard.'; } });
     click('#shop-buy', () => this.shopAct());
     $('#odds').textContent = 'Chance de skin or par coffre : ' + Object.entries(LOOT).map(([k, l]) => `${DIFF[k].n} ${Math.round(l.gold * 100)} %`).join(', ') + '.';
     $('#pass-tabs').append(...Object.entries(PASSES).reverse().map(([k, P]) => { const b = el('', `${P.n} <small>${P.len} cases</small><u></u>`, 'button'); b.type = 'button'; b.dataset.k = k; b.onclick = () => { sfx('ui'); this.pk = k; this.pass(true); }; return b; }));
@@ -72,15 +79,24 @@ export class UI {
     $$('.wait').forEach(b => { b.hidden = !n; b.textContent = n > 1 ? `OUVRIR ${boxes(n)}` : 'OUVRIR 1 COFFRE'; });
     const w = waiting('s') + waiting('g'); $('#dot').hidden = !w; $('#dot').textContent = w;
   }
-  // classement des joueurs (toi et des adversaires inventés), ou de tes combattants
-  rank(k) {
-    this.bank(); $$('#rank-tabs button').forEach(e => e.setAttribute('aria-pressed', e.dataset.k === k)); const all = k === 'all', me = rankOf(), O = $('#rank-list');
-    $('#rank-say').textContent = all ? `Tu es ${nth(me)} sur ${BOTS.length + 1}. Les autres joueurs sont des robots du jeu.` : `Une partie donne 10 trophées à chaque combattant de ton équipe. Tous les ${PRE_STEP} trophées : un prestige et un Coffre Épique !`;
-    const row = (n, id, name, mid, cups, cls = '') => el('rk' + (n < 4 ? ' top t' + n : '') + cls, `<b>${n}</b><img alt="" src="${this.G.look(id, cls ? undefined : null)}"><span>${name}${mid}</span><em>${CUP}${cups}</em>`, 'li');
-    if (all) { const L = BOTS.map(b => [b.id, b.name, short(b.n)]); L.splice(me - 1, 0, [this.G.teamIds[0], 'TOI', cupN(), ' me']); O.replaceChildren(...L.map(([id, name, c, cls], i) => row(i + 1, id, name, '', c, cls))); }
-    else O.replaceChildren(...[...ROSTER].sort((a, b) => cupsOf(b.id) - cupsOf(a.id)).map((d, i) => { const c = cupsOf(d.id), p = prestige(d.id), left = PRE_STEP - c % PRE_STEP; return row(i + 1, d.id, d.name, `<small>Encore ${left} pour le prestige ${p + 1}</small><u><i style="transform:scaleX(${1 - left / PRE_STEP})"></i></u>`, fr(c) + PRE(p), ' mine'); }));
-    const m = O.querySelector('.me'); O.scrollTop = m ? m.offsetTop - O.clientHeight / 2 + m.offsetHeight / 2 : 0;
+  // classement en ligne des vrais joueurs, ou celui de tes combattants
+  row(n, id, name, mid, cups, cls = '') { return el('rk' + (n < 4 ? ' top t' + n : '') + cls, `<b>${n}</b><img alt="" src="${this.G.look(byId[id] ? id : 'maitre', cls ? undefined : null)}"><span>${name}${mid}</span><em>${CUP}${cups}</em>`, 'li'); }
+  async rank(k, name) {
+    this.rankK = k; this.bank(); $$('#rank-tabs button').forEach(e => e.setAttribute('aria-pressed', e.dataset.k === k)); const O = $('#rank-list'), S = $('#rank-say'), all = k === 'all';
+    $('#rank-me').hidden = !all || !pseudo(); if (!name) this.rankForm(all && !pseudo());
+    if (!all) {
+      S.textContent = `Une partie donne 10 trophées à chaque combattant de ton équipe. Tous les ${PRE_STEP} trophées : un prestige et un Coffre Épique !`;
+      O.replaceChildren(...[...ROSTER].sort((a, b) => cupsOf(b.id) - cupsOf(a.id)).map((d, i) => { const c = cupsOf(d.id), p = prestige(d.id), left = PRE_STEP - c % PRE_STEP; return this.row(i + 1, d.id, d.name, `<small>Prestige ${fr(p + 1)} : encore ${left}</small><u><i style="transform:scaleX(${1 - left / PRE_STEP})"></i></u>`, short(c) + PRE(p), ' mine'); })); O.scrollTop = 0; return;
+    }
+    if (!name) { S.textContent = 'Chargement du classement…'; O.replaceChildren(); }
+    const go = this.rankN = (this.rankN || 0) + 1, d = await send(this.G.teamIds[0], name || undefined); if (go !== this.rankN || this.rankK !== 'all') return d;
+    if (!d.ok) { if (!name) { S.textContent = WHY[d.why] || 'Le classement ne répond pas. Vérifie ta connexion Internet, puis touche « Joueurs » pour réessayer.'; this.rankForm(!pseudo() && !!WHY[d.why]); $('#rank-me').hidden = !pseudo(); } return d; }
+    $('#rank-me').hidden = !pseudo(); this.rankForm(!pseudo());
+    S.textContent = pseudo() ? `Tu es ${nth(d.rang)} sur ${pl(d.total, 'joueur')}. Seuls les trophées gagnés en jouant comptent ici, pas ceux des codes.` : d.total ? 'Choisis un pseudo pour entrer dans le classement !' : 'Personne pour l’instant. Choisis un pseudo et sois le premier !';
+    O.replaceChildren(...d.top.map((p, i) => this.row(i + 1, p.h, safe(p.p) + (p.moi ? ' (toi)' : ''), '', fr(p.n), p.moi ? ' me' : ''))); if (pseudo() && !d.top.some(p => p.moi)) O.append(this.row(d.rang, this.G.teamIds[0], safe(d.pseudo) + ' (toi)', '', fr(d.n), ' me'));
+    const m = O.querySelector('.me'); O.scrollTop = m ? m.offsetTop - O.clientHeight / 2 + m.offsetHeight / 2 : 0; return d;
   }
+  rankForm(on) { $('#rank-form').hidden = !on; $('#rank-msg').textContent = ''; $('#rank-out').textContent = 'Me retirer'; if (on) $('#rank-in').value = pseudo(); }
   // cases du pass choisi, refaites seulement quand on change de pass
   lane(k) {
     if (this.laneOf === k) return; this.laneOf = k;
@@ -190,8 +206,9 @@ export class UI {
     const G = this.G, s = Math.round(G.fightTime), mvp = [...G.allies(0)].sort((a, b) => b.dealt - a.dealt)[0]; this.show('end'); $('#end').className = 'screen ' + (win ? 'win' : 'lose'); $('#end h2').textContent = win ? 'VICTOIRE' : 'DÉFAITE';
     const nb = chestCount(), solo = G.size === 1; $('#end').classList.toggle('loot', nb > 0); $('#btn-chest').hidden = !nb; $('#btn-chest').textContent = nb > 1 ? `OUVRIR ${boxes(nb)}` : 'OUVRIR LE COFFRE'; $('#btn-again').classList.toggle('big', !nb); $('#btn-team').textContent = solo ? 'CHANGER DE HÉROS' : "CHANGER D'ÉQUIPE";
     $('#end p').textContent = (win ? 'Victoire : +1 coffre.' + (gift?.box ? ` Bonus : ${BOXES[gift.box].n} !` : '') : solo ? 'Au tapis ! Tu te relèveras.' : 'Équipe au tapis ! Elle se relèvera.') + (gift?.levels.length ? ` Pass ${gift.levels.map(([n, c]) => `${n} case ${c}`).join(', ')} : cadeaux à récupérer !` : '') + (gift ? bag.inf ? ` Trophées infinis : +${gift.tier} coffres !` : ` +${gift.cups} trophées.` : '') + (gift?.tier && !bag.inf ? ` ${fr(Math.floor(bag.cups / CUP_STEP) * CUP_STEP)} trophées atteints : +${gift.tier} coffres !` : '');
-    const up = gift?.up || [], r = rankOf(), was = gift && !bag.inf ? rankOf(bag.cups - gift.cups) : r, E = $('#end-up'); E.hidden = !up.length && r >= was; $('#end').classList.toggle('up', !E.hidden);
-    E.textContent = [up.length && `Prestige gagné pour ${list(up.map(i => byId[i].short))} : +${up.length} Coffre${up.length > 1 ? 's' : ''} Épique${up.length > 1 ? 's' : ''} !`, r < was && `Tu es maintenant ${nth(r)} du classement !`].filter(Boolean).join(' ');
+    const up = gift?.up || [], E = $('#end-up'), was = lastRank(), say = t => { E.textContent = t; E.hidden = !t; $('#end').classList.toggle('up', !!t); };
+    const won = up.length ? `Prestige gagné pour ${list(up.map(i => byId[i].short))} : +${up.length} Coffre${up.length > 1 ? 's' : ''} Épique${up.length > 1 ? 's' : ''} !` : ''; say(won);
+    if (gift && pseudo()) send(G.teamIds[0]).then(d => { if (d.ok && G.phase === 'end' && d.rang < was) say(`${won} Tu es maintenant ${nth(d.rang)} du classement !`.trim()); });
     $('#stats').innerHTML = `<div><dt>Durée</dt><dd>${(s / 60) | 0}:${String(s % 60).padStart(2, '0')}</dd></div><div><dt>KO</dt><dd>${G.koCount[0]} – ${G.koCount[1]}</dd></div><div><dt>Meilleur combo</dt><dd>${G.combo.best}</dd></div><div class="mvp"><img alt="" src="${G.face(mvp)}"><span><dt>Plus gros cogneur</dt><dd>${mvp.def.short}</dd><small>${mvp.dealt} dégâts</small></span></div>`;
   }
 

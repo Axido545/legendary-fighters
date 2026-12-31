@@ -18,7 +18,7 @@ export const BOXES = {
 // pièces reçues quand tous les skins de la rareté tirée sont déjà trouvés
 const DUP = { rare: 1500, epique: 3000, legendaire: 6000, mythique: 50000 };
 // codes secrets, utilisables une fois par appareil (majuscules et minuscules acceptées)
-export const CODES = { kahil: { coins: 1000000 }, aylan: { chests: 100 }, maman: { pass: true }, pass: { pass: true }, ali: { pass: true }, 67: { chests: 1000 }, 2027: { chests: 1000000 }, 2026: { cups: 1000000 }, piece: { zero: true }, win: { rich: true } };
+export const CODES = { kahil: { coins: 1000000 }, aylan: { chests: 100 }, maman: { pass: true }, pass: { pass: true }, ali: { pass: true }, 67: { chests: 1000 }, 2027: { chests: 1000000 }, 2026: { cups: 1000000 }, piece: { zero: true }, win: { rich: true }, db: { tr: 200000, who: ['bebe', 'maitre', 'mamie'] } };
 // trophées : 10 par partie terminée, et 10 coffres chaque fois qu'on passe un nouveau millier
 export const CUPS = 10, CUP_STEP = 1000, CUP_CHESTS = 10;
 // chaque combattant de l'équipe a aussi ses propres trophées ; tous les 100, il gagne un prestige et un Coffre Épique
@@ -47,7 +47,7 @@ function load() {
   if (b.wear) { for (const i in b.wear) if (Object.hasOwn(byId, i) && (b.wear[i] === 'or' ? gold.includes(i) : skins.includes(b.wear[i]) && SKINS[b.wear[i]].f === i)) wear[i] = b.wear[i]; } else for (const i of ids(b.on)) if (gold.includes(i)) wear[i] = 'or';
   // avancement d'un pass ; avant la voie dorée, les coffres gratuits étaient donnés aussitôt
   const prog = (o, len) => { const pass = Math.min(len, int(o.pass)), got = a => [...new Set(a)].filter(n => Number.isInteger(n) && n > 0 && n <= pass); return { pass, plus: o.plus === true, season: int(o.season) || 1, gf: Array.isArray(o.gf) ? got(o.gf) : Array.from({ length: pass }, (_, i) => i + 1), gp: Array.isArray(o.gp) ? got(o.gp) : [] }; };
-  return { coins: int(b.coins), cups: int(b.cups), tr: own(b.tr), gold, skins, wear, chests: count(b.chests), ...prog(b, PASSES.s.len), gal: prog(b.gal || {}, PASSES.g.len), box: { epique: int(b.box?.epique), mythique: int(b.box?.mythique) }, inf: b.inf === true, rich: b.rich === true,
+  return { coins: int(b.coins), cups: int(b.cups), won: int(b.won), tr: own(b.tr), gold, skins, wear, chests: count(b.chests), ...prog(b, PASSES.s.len), gal: prog(b.gal || {}, PASSES.g.len), box: { epique: int(b.box?.epique), mythique: int(b.box?.mythique) }, inf: b.inf === true, rich: b.rich === true,
     // les codes qui finissent le pass resservent une fois à l'arrivée du Pass Galaxie
     codes: Array.isArray(b.codes) ? b.codes.filter(k => Object.hasOwn(CODES, k) && (b.gal || !CODES[k].pass)) : [] };
 }
@@ -92,6 +92,7 @@ export function finishMatch(win, diff, team = []) {
   const g = { win: win ? 1 : 0, levels: [], up: [], cups: CUPS, tier: addCups(CUPS) }; if (win) bag.chests[diff]++;
   if (win) for (const t of ['mythique', 'epique']) if (!g.box && Math.random() < BOXES[t].bonus) { bag.box[t]++; g.box = t; }
   if (bag.inf && !g.tier) { bag.chests.normal += CUP_CHESTS; g.tier = CUP_CHESTS; } // trophées infinis : le palier est atteint à chaque partie
+  bag.won += CUPS;
   for (const f of team) { const a = prestige(f); bag.tr[f] = cupsOf(f) + CUPS; if (prestige(f) > a) { g.up.push(f); bag.box.epique++; } }
   for (const k in PASSES) if (prog(k).pass < PASSES[k].len) g.levels.push([PASSES[k].n, ++prog(k).pass]);
   save(); return g;
@@ -128,5 +129,6 @@ export function openAll() {
 export function useCode(text) {
   const k = text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^[.\s]+|[.\s]+$/g, '').replace(/^pieces$/, 'piece'); if (!Object.hasOwn(CODES, k)) return { ok: false, why: 'unknown' }; if (CODES[k].zero) { const zero = bag.inf || bag.cups > 0; bag.inf = !zero; bag.cups = 0; save(); return { ok: true, zero, inf: !zero }; } // resservable : remet les trophées à zéro, ou les rend infinis si on est déjà à zéro
   if (bag.codes.includes(k)) return { ok: false, why: 'used' };
+  if (CODES[k].tr) { for (const f of CODES[k].who) bag.tr[f] = cupsOf(f) + CODES[k].tr; bag.codes.push(k); save(); return { ok: true, tr: CODES[k].tr, who: CODES[k].who }; }
   const { coins = 0, cups = 0, pass = false, rich = false } = CODES[k]; let { chests = 0 } = CODES[k]; if (pass && Object.keys(PASSES).every(p => prog(p).pass >= PASSES[p].len)) return { ok: false, why: 'full' }; bag.codes.push(k); bag.coins += coins; bag.chests.normal += chests; if (cups) chests += addCups(cups); if (pass) for (const p in PASSES) prog(p).pass = PASSES[p].len; if (rich) bag.rich = true; save(); return { ok: true, rich, coins, cups, chests, pass };
 }
