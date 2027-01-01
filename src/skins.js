@@ -1,9 +1,10 @@
 // Skins de la boutique et du pass : nouvelles couleurs et accessoires 3D posés sur les articulations.
 // map : couleur d'origine -> nouvelle couleur ; acc : accessoires ; spark : petites particules.
 import * as THREE from 'three';
+import { firstSkins } from './first.js';
 import { bone, part, glow, spike, dang, finalize, sph, cyl, cone, box, tor } from './models.js';
 
-export const RARITY = { rare: { n: 'Rare', c: '#2f9e5a' }, epique: { n: 'Épique', c: '#8a3fd0' }, legendaire: { n: 'Légendaire', c: '#e08a00' }, mythique: { n: 'Mythique', c: '#d1122f' }, divin: { n: 'Divin', c: '#1f5fd0' }, or: { n: 'Or', c: '#a8740a' } };
+export const RARITY = { rare: { n: 'Rare', c: '#2f9e5a' }, epique: { n: 'Épique', c: '#8a3fd0' }, legendaire: { n: 'Légendaire', c: '#e08a00' }, mythique: { n: 'Mythique', c: '#d1122f' }, divin: { n: 'Divin', c: '#1f5fd0' }, exclusif: { n: 'Exclusif', c: '#a3186e' }, or: { n: 'Or', c: '#a8740a' } };
 const FLAT = [Math.PI / 2, 0, 0], GOLD = '#ffc93c';
 
 // ---------- accessoires communs ----------
@@ -461,9 +462,10 @@ const S = [
       for (let i = 0; i < 12; i++) { const a = i * 2.4, y = i % 3, r = [0.36, 0.3, 0.23][y]; part(h, box(0.035, 0.12, 0.035, 0.012), C[i % 4], [Math.sin(a) * r, 1.02 + y * 0.13, Math.cos(a) * r], [i, a, 0.8]); }
       part(h, cyl(0.075, 0.075, 0.62, 12), '#c88a48', [-0.34, 1.32, -0.12], [0, 0, 0.5]); part(h, cyl(0.079, 0.079, 0.1, 12), '#8a5228', [-0.42, 1.46, -0.12], [0, 0, 0.5]); return [h];
     } },
+  ...firstSkins({ crown, cape, pads }),
 ];
 export const SKINS = Object.fromEntries(S.map(s => [s.id, s]));
-export const SHOP = S.filter(s => s.price), PASS_SKINS = S.filter(s => s.pass), BOX_SKINS = S.filter(s => s.box);
+export const SHOP = S.filter(s => s.price), PASS_SKINS = S.filter(s => s.pass), BOX_SKINS = S.filter(s => s.box), FIRST_SKINS = S.filter(s => s.first);
 export const skinsOf = f => S.filter(s => s.f === f);
 
 // construit les accessoires d'un skin la première fois qu'il est porté ; renvoie les articulations à montrer ou cacher

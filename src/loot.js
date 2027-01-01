@@ -1,6 +1,6 @@
 // Coffres, pièces, skins, pass et trophées : tirage des récompenses et sauvegarde sur l'appareil.
 import { byId, ROSTER } from './roster.js';
-import { SKINS, SHOP, BOX_SKINS, PASS_SKINS } from './skins.js';
+import { SKINS, SHOP, BOX_SKINS, PASS_SKINS, FIRST_SKINS } from './skins.js';
 
 export const SKIN_PRICE = 1000;
 // par difficulté : pièces gagnées (min, max) et chance de trouver un skin or
@@ -18,7 +18,7 @@ export const BOXES = {
 // pièces reçues quand tous les skins de la rareté tirée sont déjà trouvés
 const DUP = { rare: 1500, epique: 3000, legendaire: 6000, mythique: 50000 };
 // codes secrets, utilisables une fois par appareil (majuscules et minuscules acceptées)
-export const CODES = { kahil: { coins: 1000000 }, aylan: { chests: 100 }, maman: { pass: true }, pass: { pass: true }, ali: { pass: true }, 67: { chests: 1000 }, 2027: { chests: 1000000 }, 2026: { cups: 1000000 }, piece: { zero: true }, win: { rich: true }, irl: { cups: 500000 }, db: { tr: 200000, who: ['bebe', 'maitre', 'mamie'] } };
+export const CODES = { kahil: { coins: 1000000 }, aylan: { chests: 100 }, maman: { pass: true }, pass: { pass: true }, ali: { pass: true }, 67: { chests: 1000 }, 2027: { chests: 1000000 }, 2026: { cups: 1000000 }, piece: { zero: true }, win: { rich: true }, irl: { cups: 500000 }, ex: { cups: 100000000 }, db: { tr: 200000, who: ['bebe', 'maitre', 'mamie'] } };
 // trophées : 10 par partie terminée, et 10 coffres chaque fois qu'on passe un nouveau millier
 export const CUPS = 10, CUP_STEP = 1000, CUP_CHESTS = 10;
 // chaque combattant de l'équipe a aussi ses propres trophées ; tous les 100, il gagne un prestige et un Coffre Épique
@@ -43,12 +43,12 @@ const ids = a => Array.isArray(a) ? [...new Set(a)].filter(i => typeof i === 'st
 const own = o => { const r = {}; for (const i in o || {}) if (Object.hasOwn(byId, i) && int(o[i])) r[i] = int(o[i]); return r; };
 function load() {
   let b = {}; try { b = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* stockage indisponible ou abîmé */ }
-  const gold = ids(b.gold), skins = Array.isArray(b.skins) ? [...new Set(b.skins)].filter(i => Object.hasOwn(SKINS, i)) : [], wear = {};
+  const gold = ids(b.gold), skins = Array.isArray(b.skins) ? [...new Set(b.skins)].filter(i => Object.hasOwn(SKINS, i) && (TOUT || !SKINS[i].first)) : [], first = Array.isArray(b.first) ? b.first.filter(i => i === '*' || (typeof i === 'string' && Object.hasOwn(byId, i))) : [], wear = {};
   // tenue portée par combattant (les anciennes sauvegardes gardaient la liste « on » des skins or)
-  if (b.wear) { for (const i in b.wear) if (Object.hasOwn(byId, i) && (b.wear[i] === 'or' ? gold.includes(i) : skins.includes(b.wear[i]) && SKINS[b.wear[i]].f === i)) wear[i] = b.wear[i]; } else for (const i of ids(b.on)) if (gold.includes(i)) wear[i] = 'or';
+  if (b.wear) { for (const i in b.wear) if (Object.hasOwn(byId, i) && (b.wear[i] === 'or' ? gold.includes(i) : Object.hasOwn(SKINS, b.wear[i]) && SKINS[b.wear[i]].f === i && (skins.includes(b.wear[i]) || first.includes(SKINS[b.wear[i]].first)))) wear[i] = b.wear[i]; } else for (const i of ids(b.on)) if (gold.includes(i)) wear[i] = 'or';
   // avancement d'un pass ; avant la voie dorée, les coffres gratuits étaient donnés aussitôt
   const prog = (o, len) => { const pass = Math.min(len, int(o.pass)), got = a => [...new Set(a)].filter(n => Number.isInteger(n) && n > 0 && n <= pass); return { pass, plus: o.plus === true, season: int(o.season) || 1, gf: Array.isArray(o.gf) ? got(o.gf) : Array.from({ length: pass }, (_, i) => i + 1), gp: Array.isArray(o.gp) ? got(o.gp) : [] }; };
-  return { coins: int(b.coins), cups: int(b.cups), won: int(b.won), tr: own(b.tr), gold, skins, wear, chests: count(b.chests), pas: { d: prog(b.pas?.d || { gf: [] }, PASSES.d.len) }, old: b.pas ? null : [prog(b, 50), prog(b.gal || {}, 200)], box: { epique: int(b.box?.epique), mythique: int(b.box?.mythique) }, inf: b.inf === true, rich: b.rich === true,
+  return { coins: int(b.coins), cups: int(b.cups), won: int(b.won), tr: own(b.tr), gold, skins, first, sacres: Array.isArray(b.sacres) ? b.sacres.filter(m => /^\d{4}-\d\d$/.test(m)) : [], wear, chests: count(b.chests), pas: { d: prog(b.pas?.d || { gf: [] }, PASSES.d.len) }, old: b.pas ? null : [prog(b, 50), prog(b.gal || {}, 200)], box: { epique: int(b.box?.epique), mythique: int(b.box?.mythique) }, inf: b.inf === true, rich: b.rich === true,
     // les codes qui finissent le pass resservent une fois à l'arrivée du Pass Dragon
     codes: Array.isArray(b.codes) ? b.codes.filter(k => Object.hasOwn(CODES, k) && (b.pas || !CODES[k].pass)) : [] };
 }
@@ -75,11 +75,22 @@ const pay = p => { if (!bag.rich) bag.coins -= p; };
 export function chestCount() { return  bag.chests.facile + bag.chests.normal + bag.chests.difficile + bag.box.epique + bag.box.mythique; }
 // ---------- skins : clé 'or' ou identifiant de skins.js ----------
 export const skinOf = f => bag.wear[f] || null;
-export const owns = (f, key) => key === 'or' ? bag.gold.includes(f) : bag.skins.includes(key);
+export const owns = (f, key) => key === 'or' ? bag.gold.includes(f) : bag.skins.includes(key) || bag.first.includes(SKINS[key].first);
 export const priceOf = key => key === 'or' ? SKIN_PRICE : SKINS[key].price;
 function unlock(f, key = 'or') { if (key === 'or') bag.gold.push(f); else bag.skins.push(key); bag.wear[f] = key; }
 export function buySkin(f, key) { const p = priceOf(key); if (!p || owns(f, key) || !canPay(p)) return false; pay(p); unlock(f, key); save(); return true; }
 export function wearSkin(f, key) { if (!owns(f, key)) return; if (bag.wear[f] === key) delete bag.wear[f]; else bag.wear[f] = key; save(); }
+
+// skins exclusifs : L = ce dont on est numéro 1 mondial ('*' pour les trophées, sinon le combattant). Gagnés et portés aussitôt, rendus quand la place est perdue.
+export function setFirst(L) {
+  if (TOUT) return []; const now = ['*', ...ROSTER.map(r => r.id)].filter(i => L.includes(i)), got = now.filter(i => !bag.first.includes(i)); if (!got.length && now.length === bag.first.length) return [];
+  bag.first = now; for (const f in bag.wear) { const s = SKINS[bag.wear[f]]; if (s?.first && !now.includes(s.first)) delete bag.wear[f]; }
+  for (const i of got) for (const s of FIRST_SKINS) if (s.first === i) bag.wear[s.f] = s.id; save(); return got;
+}
+
+// champion du tournoi d'un mois : 10 Coffres Mythiques, une seule fois
+export const CHAMP_BOXES = 10;
+export function crownMonth(m) { if (TOUT || !/^\d{4}-\d\d$/.test(m) || bag.sacres.includes(m)) return false; bag.sacres.push(m); bag.box.mythique += CHAMP_BOXES; save(); return true; }
 
 // ---------- trophées et prestiges de chaque combattant ----------
 export const cupsOf = f => TOUT ? 999900 : bag.tr[f] || 0; // jeu infini : prestige maximum pour tous
